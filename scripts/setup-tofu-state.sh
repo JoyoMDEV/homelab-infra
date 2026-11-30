@@ -47,11 +47,11 @@ vault_kv_path_exists() {
     vault kv get "secret/$1" &>/dev/null
 }
 
-vault_kv_put() {
-  local path="$1"; shift
-  kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
+# Values go in as JSON on stdin, never as arguments (visible in ps).
+vault_kv_put_json() {
+  kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv put "secret/${path}" "$@" >/dev/null
+    vault kv put "secret/$1" - >/dev/null
 }
 
 garage_exec() {
@@ -90,10 +90,14 @@ fi
 
 PASSPHRASE=$(openssl rand -base64 32)
 
-vault_kv_put "${VAULT_PATH}" \
-  "access-key-id=${ACCESS_KEY_ID}" \
-  "secret-access-key=${SECRET_ACCESS_KEY}" \
-  "encryption-passphrase=${PASSPHRASE}"
+AK="${ACCESS_KEY_ID}" SK="${SECRET_ACCESS_KEY}" PP="${PASSPHRASE}" python3 -c '
+import json, os
+print(json.dumps({
+    "access-key-id": os.environ["AK"],
+    "secret-access-key": os.environ["SK"],
+    "encryption-passphrase": os.environ["PP"],
+}))
+' | vault_kv_put_json "${VAULT_PATH}"
 
 echo ""
 echo "============================================"
