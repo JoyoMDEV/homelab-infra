@@ -32,7 +32,7 @@ OLD_PATH="homelab/infrastructure/restic-ssh"
 GARAGE_NS="infrastructure"
 GARAGE_POD="garage-0"
 KEY_NAME="offsite-backup-reader"
-BUCKETS=(velero-backups cnpg-backups forgejo-backups archive)
+BUCKETS=(velero-backups cnpg-backups forgejo-backups archive tofu-state)
 
 : "${VAULT_TOKEN:?Bitte VAULT_TOKEN als Env-Var setzen}"
 
