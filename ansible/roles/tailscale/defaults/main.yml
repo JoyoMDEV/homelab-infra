@@ -1,2 +1,7 @@
 ---
 tailscale_auth_key: "{{ vault_tailscale_auth_key }}"
+
+# k3s pod CIDR (k3s default, not overridden). Tailscale must never use an
+# address from it as a peer endpoint, see templates/tailscale-no-podcidr.service.j2.
+tailscale_blocked_pod_cidr: "10.42.0.0/16"
+tailscale_port: 41641

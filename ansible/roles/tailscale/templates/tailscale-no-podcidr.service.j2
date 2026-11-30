@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+# Stops Tailscale from picking another node's cilium_host address (pod CIDR)
+# as a "direct" path. That path itself runs through Tailscale, so it breaks
+# after a few seconds: ~6 s of packet loss every ~69 s between the nodes.
+# The rule lives in the raw table because ufw's ESTABLISHED accept runs
+# before any filter rule and the disco traffic keeps its conntrack entry
+# alive. See context-hub homelab-infra/notes/2026-11-30-minipc-connectivity-investigation.md
+[Unit]
+Description=Keep Tailscale off the k3s pod CIDR
+After=network-pre.target
+Before=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/sbin/iptables -t raw -C OUTPUT -p udp -d {{ tailscale_blocked_pod_cidr }} --dport {{ tailscale_port }} -j DROP 2>/dev/null || /usr/sbin/iptables -t raw -I OUTPUT -p udp -d {{ tailscale_blocked_pod_cidr }} --dport {{ tailscale_port }} -j DROP'
+ExecStop=-/usr/sbin/iptables -t raw -D OUTPUT -p udp -d {{ tailscale_blocked_pod_cidr }} --dport {{ tailscale_port }} -j DROP
+
+[Install]
+WantedBy=multi-user.target
