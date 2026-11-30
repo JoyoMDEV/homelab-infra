@@ -3,6 +3,14 @@
 Einmaliger Setup-Guide für Keycloak SSO im Homelab.
 Keycloak läuft bereits unter **https://auth.homelab.local**.
 
+> [!NOTE]
+> Seit 2026-11-30 werden Clients, Mapper, Gruppen und Benutzer des Realms
+> `homelab` mit OpenTofu verwaltet: Repo `homelab/tofu`, Projekt `keycloak/`.
+> Hintergrund: context-hub `homelab-infra/decisions/0005-keycloak-config-with-opentofu.md`,
+> Bedienung: context-hub `homelab-infra/runbooks/opentofu.md`. Hier steht nur
+> noch der Bootstrap und was auf Seite der Apps zu tun ist. Änderungen in der
+> Admin-UI werden beim nächsten `apply` zurückgedreht.
+
 **Voraussetzungen:**
 - Keycloak Pod ist `Running`: `kubectl get pods -n auth`
 - Du bist im Tailscale-Netz
@@ -19,10 +27,8 @@ Keycloak läuft bereits unter **https://auth.homelab.local**.
 
 1. [Admin-Passwort auslesen](#1-admin-passwort-auslesen)
 2. [Realm anlegen](#2-realm-homelab-anlegen)
-3. ~~LDAP-Federation mit Samba AD~~ (entfernt)
-5. [OIDC-Client: ArgoCD](#5-oidc-client-argocd)
-7. ~~OIDC-Client: Grafana~~ (entfernt)
-8. [OIDC-Client: Nextcloud](#8-oidc-client-nextcloud-vorbereitung)
+3. [Zugang für OpenTofu](#3-zugang-für-opentofu)
+5. [OIDC-Clients](#5-oidc-clients)
 10. [ArgoCD OIDC aktivieren](#10-argocd-oidc-aktivieren)
 11. [Verifikation](#11-verifikation)
 12. [Troubleshooting](#12-troubleshooting)
@@ -57,101 +63,36 @@ User: `admin` / Passwort aus dem Befehl oben
 
 ---
 
-## 3. (entfernt)
+## 3. Zugang für OpenTofu
 
-Die LDAP-Federation `samba-ad` zum Samba AD DC wurde am 2026-11-27 entfernt, der DC ist abgeschaltet.
-
-Benutzer sind lokale Keycloak-User:
-
-1. Realm `homelab` → **Users** → **"Add user"** → Benutzer anlegen
-2. Tab **"Credentials"** → **"Set password"**
-3. Tab **"Groups"** → Gruppen zuweisen
-
-Passwörter und Gruppenmitgliedschaften liegen in Keycloak. Details zu Gruppen in `docs/group-management.md`.
-
----
-
-## 5. OIDC-Client: ArgoCD
-
-**Navigation:** Realm `homelab` → **Clients** → **"Create client"**
-
-### 5.1 General Settings
-
-| Feld | Wert |
-|------|------|
-| Client type | `OpenID Connect` |
-| Client ID | `argocd` |
-| Name | `ArgoCD` |
-
-→ **Next**
-
-### 5.2 Capability Config
-
-| Feld | Wert |
-|------|------|
-| Client authentication | ON |
-| Standard flow | ON |
-| Direct access grants | OFF |
-
-→ **Next**
-
-### 5.3 Login Settings
-
-| Feld | Wert |
-|------|------|
-| Root URL | `https://argocd.homelab.local` |
-| Valid redirect URIs | `https://argocd.homelab.local/auth/callback` |
-| Valid post logout redirect URIs | `https://argocd.homelab.local` |
-| Web origins | `https://argocd.homelab.local` |
-
-→ **Save**
-
-### 5.4 Client Secret in Kubernetes eintragen
+OpenTofu meldet sich mit dem Service-Account-Client `opentofu` an, den es
+nicht selbst anlegen kann. Einmalig, nachdem der Realm existiert:
 
 ```bash
-kubectl create secret generic argocd-keycloak-secret \
-  --from-literal=oidc.keycloak.clientSecret="<DEIN_SECRET_HIER>" \
-  -n argocd
+export VAULT_TOKEN="..."
+./scripts/setup-keycloak-opentofu-client.sh   # Secret landet in Vault homelab/tofu/keycloak-secret
 ```
 
-### 5.5 ArgoCD Admin-Gruppe anlegen
-
-Damit Benutzer Admin-Rechte in ArgoCD bekommen:
-
-1. Realm `homelab` → **Groups** → **"Create group"**
-2. Name: `argocd-admins`
-3. Deinen Benutzer der Gruppe zuweisen:
-   **Users** → Benutzer auswählen → Tab **"Groups"** → `argocd-admins` joinen
+Danach verwaltet `homelab/tofu` alles Weitere: Benutzer (`users.tf`), Gruppen
+und Mitgliedschaften (`groups.tf`, siehe `docs/group-management.md`) und die
+OIDC-Clients (`clients.tf`).
 
 ---
 
-## 7. (entfernt)
+## 5. OIDC-Clients
 
-Der Grafana-Client entfällt, der Monitoring-Stack wurde aus dem Cluster entfernt.
+Bestehende Clients: `argocd`, `nextcloud`, `paperless`, `vault`, jeweils mit
+einem `groups`-Mapper. Für einen neuen Client:
 
----
-
-## 8. OIDC-Client: Nextcloud (Vorbereitung)
-
-> Noch nicht deployed – Client jetzt schon anlegen.
-
-**Navigation:** Realm `homelab` → **Clients** → **"Create client"**
-
-| Feld | Wert |
-|------|------|
-| Client ID | `nextcloud` |
-| Client authentication | ON |
-| Valid redirect URIs | `https://nextcloud.homelab.local/apps/oidc_login/oidc` |
-| Web origins | `https://nextcloud.homelab.local` |
-
-→ **Save** → Client Secret kopieren und in Kubernetes eintragen:
-
-```bash
-kubectl create namespace productivity 2>/dev/null || true
-kubectl create secret generic nextcloud-keycloak-secret \
-  --from-literal=client-secret="<DEIN_SECRET_HIER>" \
-  -n productivity
-```
+1. In `homelab/tofu`, `keycloak/clients.tf` einen `keycloak_openid_client`
+   (`access_type = "CONFIDENTIAL"`, `standard_flow_enabled = true`,
+   Redirect-URIs, Web-Origins) und einen
+   `keycloak_openid_group_membership_protocol_mapper` mit
+   `claim_name = "groups"` anlegen. Kein `client_secret` im Code.
+2. `./tofu.sh keycloak plan`, dann `apply`.
+3. Das von Keycloak erzeugte Secret aus der Admin-UI (Client → Tab
+   **"Credentials"**) nach Vault unter den Pfad des Service schreiben, das
+   `ExternalSecret` der App holt es von dort.
 
 ---
 
@@ -226,8 +167,6 @@ curl -s https://auth.homelab.local/realms/homelab/.well-known/openid-configurati
 ---
 
 ## 12. Troubleshooting
-
-> GitLab und Coder wurden im November 2026 entfernt. Ihre OIDC-Clients `gitlab` und `coder` können im Realm `homelab` gelöscht werden.
 
 **OIDC-Fehler: "getaddrinfo: name or service not known"**
 ```bash
