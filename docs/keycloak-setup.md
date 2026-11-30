@@ -8,8 +8,9 @@ Keycloak läuft bereits unter **https://auth.homelab.local**.
 > `homelab` mit OpenTofu verwaltet: Repo `homelab/tofu`, Projekt `keycloak/`.
 > Hintergrund: context-hub `homelab-infra/decisions/0005-keycloak-config-with-opentofu.md`,
 > Bedienung: context-hub `homelab-infra/runbooks/opentofu.md`. Hier steht nur
-> noch der Bootstrap und was auf Seite der Apps zu tun ist. Änderungen in der
-> Admin-UI werden beim nächsten `apply` zurückgedreht.
+> noch der Bootstrap und was auf Seite der Apps zu tun ist. Änderungen an
+> diesen Objekten in der Admin-UI werden beim nächsten `apply` zurückgedreht;
+> in der UI neu angelegte Objekte sieht OpenTofu dagegen gar nicht.
 
 **Voraussetzungen:**
 - Keycloak Pod ist `Running`: `kubectl get pods -n auth`

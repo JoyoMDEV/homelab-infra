@@ -56,8 +56,10 @@ vergibt Admin-Rechte per Token, nicht per Gruppe (Abschnitt 5).
 
 Benutzer, Gruppen und Mitgliedschaften werden seit 2026-11-30 mit OpenTofu
 verwaltet (Repo `homelab/tofu`, Projekt `keycloak/`, Bedienung im
-context-hub-Runbook `homelab-infra/runbooks/opentofu.md`). Änderungen in der
-Admin-UI oder mit `kcadm` werden beim nächsten `apply` zurückgedreht.
+context-hub-Runbook `homelab-infra/runbooks/opentofu.md`). Änderungen an
+verwalteten Benutzern, Gruppen und Mitgliedschaften in der Admin-UI oder mit
+`kcadm` werden beim nächsten `apply` zurückgedreht. In der UI neu angelegte
+Benutzer oder Gruppen sieht OpenTofu nicht, die gehören in den Code.
 
 1. In `keycloak/users.tf` einen `keycloak_user` ergänzen (Username, E-Mail,
    Vor- und Nachname, `email_verified = true`). Kein Passwort im Code.
