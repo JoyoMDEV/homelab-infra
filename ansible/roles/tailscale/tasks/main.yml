@@ -66,3 +66,32 @@
     rule: allow
     interface: tailscale0
     direction: in
+
+- name: Install tailscale-no-podcidr unit
+  ansible.builtin.template:
+    src: tailscale-no-podcidr.service.j2
+    dest: /etc/systemd/system/tailscale-no-podcidr.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart tailscale-no-podcidr
+
+- name: Enable and start tailscale-no-podcidr
+  ansible.builtin.systemd:
+    name: tailscale-no-podcidr
+    state: started
+    enabled: true
+    daemon_reload: true
+  # On a first run in --check the unit file does not exist yet.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+# The first attempt (2026-11-30) was a ufw deny-out rule. It never matched
+# because ufw accepts ESTABLISHED traffic first, so remove it again.
+- name: Remove ineffective ufw rule for the pod CIDR
+  community.general.ufw:
+    rule: deny
+    direction: out
+    proto: udp
+    to_ip: "{{ tailscale_blocked_pod_cidr }}"
+    to_port: "{{ tailscale_port | string }}"
+    delete: true

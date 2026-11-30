@@ -1,0 +1,8 @@
+---
+- name: Restart tailscale-no-podcidr
+  ansible.builtin.systemd:
+    name: tailscale-no-podcidr
+    state: restarted
+    daemon_reload: true
+  # On a first run in --check the unit file does not exist yet.
+  ignore_errors: "{{ ansible_check_mode }}"
