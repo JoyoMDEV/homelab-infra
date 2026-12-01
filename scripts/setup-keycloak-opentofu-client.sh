@@ -19,8 +19,9 @@ set -euo pipefail
 #  Uses kcadm.sh inside the Keycloak pod with the admin credentials from the
 #  pod's own environment. Prints nothing secret.
 #
-#  IDEMPOTENT: an existing client is reused and its roles re-applied; an
-#  existing Vault path is left alone.
+#  IDEMPOTENT: an existing client is reused and its roles re-applied. The
+#  Vault secret is always overwritten with the client's current secret, so a
+#  client recreated after a Keycloak restore never leaves a stale one behind.
 #
 #  VORAUSSETZUNGEN:
 #  - kubectl konfiguriert, Keycloak und Vault laufen
@@ -42,17 +43,11 @@ ROLES=(manage-realm manage-clients manage-users view-realm view-clients view-use
 
 : "${VAULT_TOKEN:?Bitte VAULT_TOKEN als Env-Var setzen}"
 
-vault_kv_path_exists() {
-  kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
+# Values go in as JSON on stdin, never as arguments (visible in ps).
+vault_kv_put_json() {
+  kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv get "secret/$1" &>/dev/null
-}
-
-vault_kv_put() {
-  local path="$1"; shift
-  kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
-    env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv put "secret/${path}" "$@" >/dev/null
+    vault kv put "secret/$1" - >/dev/null
 }
 
 # Runs a bash snippet inside the Keycloak pod. 'kcadm' in the snippet is
@@ -94,11 +89,6 @@ if [[ -z "${CLIENT_UUID}" ]]; then
 fi
 echo "    Client-UUID: ${CLIENT_UUID}, Rollen: ${ROLES[*]}"
 
-if vault_kv_path_exists "${VAULT_PATH}"; then
-  echo "==> Vault-Pfad ${VAULT_PATH} existiert bereits - Secret nicht neu geschrieben."
-  exit 0
-fi
-
 echo "==> Lese Client-Secret aus (wird nicht ausgegeben) und schreibe nach Vault..."
 CLIENT_SECRET=$(kc_run "kcadm get clients/${CLIENT_UUID}/client-secret -r ${REALM} --fields value --format csv --noquotes")
 if [[ -z "${CLIENT_SECRET}" ]]; then
@@ -106,7 +96,10 @@ if [[ -z "${CLIENT_SECRET}" ]]; then
   exit 1
 fi
 
-vault_kv_put "${VAULT_PATH}" "client-id=${CLIENT_ID}" "client-secret=${CLIENT_SECRET}"
+CLIENT_ID="${CLIENT_ID}" CLIENT_SECRET="${CLIENT_SECRET}" python3 -c '
+import json, os
+print(json.dumps({"client-id": os.environ["CLIENT_ID"], "client-secret": os.environ["CLIENT_SECRET"]}))
+' | vault_kv_put_json "${VAULT_PATH}"
 
 echo ""
 echo "============================================"

@@ -10,9 +10,10 @@ Keycloak Realm homelab (Source of Truth)
               └── Service RBAC (Admin/User)
 ```
 
-User und Gruppen sind lokale Keycloak-Objekte im Realm `homelab`. Passwörter
-und Gruppenmitgliedschaften liegen in Keycloak, es gibt keinen externen
-Verzeichnisdienst und keinen Sync mehr.
+User und Gruppen sind lokale Keycloak-Objekte im Realm `homelab`, es gibt
+keinen externen Verzeichnisdienst und keinen Sync mehr. Definiert werden sie
+seit 2026-11-30 mit OpenTofu im Repo `homelab/tofu` (`keycloak/`), nur die
+Passwörter liegen allein in Keycloak.
 
 ---
 
@@ -43,62 +44,45 @@ Alle Gruppen sind Keycloak-Gruppen im Realm `homelab` (Top-Level, kein Pfad).
 | `argocd-admins` | ArgoCD | role:admin |
 | `nextcloud-admins` | Nextcloud | Admin |
 | `paperless-admins` | Paperless-ngx | Superuser |
-| `vaultwarden-admins` | Vaultwarden | Admin |
 
-`gitlab-admins`, `grafana-admins`, `homarr-admins` und `nocodb-admins` sind Reste entfernter Services und können gelöscht werden.
+Die Gruppen sind in `homelab/tofu`, `keycloak/groups.tf` definiert. Die Reste
+entfernter Services (`gitlab-`, `grafana-`, `homarr-`, `nocodb-admins`) und
+das unbenutzte `vaultwarden-admins` wurden am 2026-11-30 gelöscht. Vaultwarden
+vergibt Admin-Rechte per Token, nicht per Gruppe (Abschnitt 5).
 
 ---
 
 ## 2. Neuen User anlegen
 
-### Via Admin-UI
+Benutzer, Gruppen und Mitgliedschaften werden seit 2026-11-30 mit OpenTofu
+verwaltet (Repo `homelab/tofu`, Projekt `keycloak/`, Bedienung im
+context-hub-Runbook `homelab-infra/runbooks/opentofu.md`). Änderungen an
+verwalteten Benutzern, Gruppen und Mitgliedschaften in der Admin-UI oder mit
+`kcadm` werden beim nächsten `apply` zurückgedreht. In der UI neu angelegte
+Benutzer oder Gruppen sieht OpenTofu nicht, die gehören in den Code.
 
-1. https://auth.homelab.local → Realm `homelab` → **Users** → **"Add user"**
-2. Username, E-Mail, Vorname, Nachname ausfüllen, **"Email verified"** auf ON → **"Create"**
-3. Tab **"Credentials"** → **"Set password"**, `Temporary` auf OFF, wenn der User das Passwort nicht beim ersten Login ändern soll
-4. Tab **"Groups"** → **"Join Group"** → passende Gruppen auswählen (siehe Abschnitt 3)
-
-### Via kcadm.sh
-
-Vorher einloggen, siehe [Abschnitt 6](#6-kcadmsh-im-pod).
-
-```bash
-kcadm create users -r homelab \
-  -s username=<username> -s enabled=true -s emailVerified=true \
-  -s email=<username>@homelab.local \
-  -s firstName='<Vorname>' -s lastName='<Nachname>'
-
-kcadm set-password -r homelab --username <username> --new-password '<passwort>'
-```
+1. In `keycloak/users.tf` einen `keycloak_user` ergänzen (Username, E-Mail,
+   Vor- und Nachname, `email_verified = true`). Kein Passwort im Code.
+2. `./tofu.sh keycloak plan`, dann `apply`.
+3. Passwort setzen, das bleibt außerhalb von OpenTofu: Admin-UI → Users →
+   User → Tab **"Credentials"** → **"Set password"**, oder
+   `kcadm set-password -r homelab --username <username> --new-password '<passwort>'`
+   (Login für `kcadm` siehe [Abschnitt 6](#6-kcadmsh-im-pod)).
 
 ---
 
 ## 3. User Gruppen zuweisen
 
-### Via Admin-UI
+In `keycloak/groups.tf` den User in `members` der passenden
+`keycloak_group_memberships`-Ressource eintragen, z. B.
+`members = [keycloak_user.jmoseler.username, keycloak_user.neu.username]`.
+Dann `plan` und `apply`. Entfernen genauso: aus `members` streichen.
 
-Realm `homelab` → **Users** → User auswählen → Tab **"Groups"** → **"Join Group"** → Gruppe(n) auswählen → **"Join"**
-
-Entfernen: im selben Tab die Gruppe markieren → **"Leave"**
-
-Alternativ von der Gruppe aus: **Groups** → Gruppe → Tab **"Members"** → **"Add member"**
-
-### Via kcadm.sh
+Nur lesend, zum Nachsehen:
 
 ```bash
 kcadm() { kubectl -n auth exec -i keycloak-keycloakx-0 -- /opt/keycloak/bin/kcadm.sh "$@"; }
-
-# IDs nachschlagen
 USER_ID=$(kcadm get users -r homelab -q username=<username> --fields id --format csv --noquotes)
-GROUP_ID=$(kcadm get groups -r homelab -q search=<gruppe> --fields id --format csv --noquotes)
-
-# Gruppe zuweisen
-kcadm update users/$USER_ID/groups/$GROUP_ID -r homelab -s realm=homelab -s userId=$USER_ID -s groupId=$GROUP_ID -n
-
-# Gruppe entfernen
-kcadm delete users/$USER_ID/groups/$GROUP_ID -r homelab
-
-# Gruppen eines Users anzeigen
 kcadm get users/$USER_ID/groups -r homelab --fields name
 ```
 
@@ -108,20 +92,13 @@ Neue Gruppenmitgliedschaften wirken erst mit einem neuen Token, also nach erneut
 
 ## 4. Neue Gruppe anlegen
 
-### Via Admin-UI
-
-Realm `homelab` → **Groups** → **"Create group"** → Name eingeben → **"Create"**
-
-### Via kcadm.sh
-
-```bash
-kcadm create groups -r homelab -s name=<neue-gruppe>
-```
+In `keycloak/groups.tf` eine `keycloak_group` und eine
+`keycloak_group_memberships` dazu anlegen, dann `plan` und `apply`.
 
 Danach:
-1. User zuweisen (Abschnitt 3)
-2. Service konfigurieren (Abschnitt 5)
-3. Prüfen, ob der Keycloak-Client des Service einen `groups` Mapper hat (siehe Troubleshooting)
+1. Service konfigurieren (Abschnitt 5)
+2. Prüfen, ob der Keycloak-Client des Service einen `groups` Mapper hat
+   (`keycloak_openid_group_membership_protocol_mapper` in `keycloak/clients.tf`)
 
 ---
 
