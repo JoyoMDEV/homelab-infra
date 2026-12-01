@@ -1,0 +1,142 @@
+---
+# Daily backup of the data volumes on the minipc that nothing else covers
+# (context-hub#64): Vault, Vaultwarden, Paperless and Nextcloud.
+#
+# Why not Velero: these PVs are hostPath PVs (created by hand when the data
+# moved to the minipc on 2026-11-27), and Velero's file system backup does
+# not support hostPath volumes. Moving them to local PVs is context-hub#69.
+#
+# Not here, on purpose: Postgres (CNPG base backups), Redis (cache), Forgejo
+# (forgejo-backup CronJob), Overleaf (not needed), Vault's audit.log (4 GB,
+# no rotation yet, context-hub#71).
+#
+#   1. sqlite3 .backup makes a consistent copy of the Vaultwarden DB while
+#      Vaultwarden keeps running (WAL mode: a plain file copy can be torn).
+#   2. restic backs the data directories and that copy up to the Garage
+#      bucket node-backups. Retention 7 daily / 4 weekly / 6 monthly.
+#   3. The offsite-backup CronJob (04:30) copies the bucket to the Storage Box.
+#
+# Seed: scripts/setup-node-backup.sh. Restore check:
+# scripts/test-node-backup-restore.sh. Restore steps: context-hub
+# homelab-infra/runbooks/node-data-backup.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: node-data-backup
+  namespace: backup
+spec:
+  # After the CNPG base backup (03:00), before the offsite copy (04:30).
+  schedule: "30 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: node-data-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector:
+            kubernetes.io/hostname: k3s-worker-minipc
+          initContainers:
+            - name: vaultwarden-db
+              image: keinos/sqlite3:3.53.4
+              # The DB files belong to root, and SQLite needs write access to
+              # the -shm file even to read a WAL database.
+              securityContext:
+                runAsUser: 0
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  sqlite3 /vaultwarden/db.sqlite3 ".backup /staging/vaultwarden-db.sqlite3"
+                  r=$(sqlite3 /staging/vaultwarden-db.sqlite3 'PRAGMA integrity_check;')
+                  [ "$r" = ok ] || { echo "integrity_check failed: $r"; exit 1; }
+                  ls -l /staging
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: vaultwarden
+                  mountPath: /vaultwarden
+                - name: staging
+                  mountPath: /staging
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  S=/storage
+                  restic cat config >/dev/null 2>&1 || { echo "==> restic init"; restic init; }
+                  echo "==> restic backup"
+                  restic backup --host minipc --tag node-data \
+                    --exclude "$S/security_data-vault-0/audit.log" \
+                    --exclude "$S/security_vaultwarden-data-vaultwarden-0/db.sqlite3*" \
+                    --exclude "$S/security_vaultwarden-data-vaultwarden-0/icon_cache" \
+                    --exclude "$S/security_vaultwarden-data-vaultwarden-0/tmp" \
+                    "$S/security_data-vault-0" \
+                    "$S/security_vaultwarden-data-vaultwarden-0" \
+                    "$S/productivity_paperless-paperless-ngx-data" \
+                    "$S/productivity_paperless-paperless-ngx-media" \
+                    "$S/productivity_nextcloud-nextcloud" \
+                    /staging
+                  echo "==> restic forget/prune"
+                  restic forget --host minipc --tag node-data --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+                  echo "==> restic check"
+                  restic check
+                  restic snapshots --latest 3
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: s3:http://garage.infrastructure.svc.cluster.local:3900/node-backups
+                - name: AWS_DEFAULT_REGION
+                  value: garage
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: node-backup-secret
+                      key: restic-password
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: node-backup-secret
+                      key: garage-access-key-id
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: node-backup-secret
+                      key: garage-secret-access-key
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: storage
+                  mountPath: /storage
+                  readOnly: true
+                - name: staging
+                  mountPath: /staging
+                  readOnly: true
+          volumes:
+            - name: storage
+              hostPath:
+                path: /var/lib/rancher/k3s/storage
+                type: Directory
+            - name: vaultwarden
+              hostPath:
+                path: /var/lib/rancher/k3s/storage/security_vaultwarden-data-vaultwarden-0
+                type: Directory
+            - name: staging
+              emptyDir: {}
