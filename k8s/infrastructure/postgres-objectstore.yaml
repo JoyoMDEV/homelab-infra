@@ -1,0 +1,44 @@
+---
+# Where the Barman Cloud plugin stores base backups and WAL for homelab-pg
+# (context-hub#57). Same bucket and path as the former barmanObjectStore, so
+# the existing backups and the WAL archive stay usable (serverName
+# homelab-pg is set in the cluster's plugin parameters).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: garage-store
+  namespace: infrastructure
+  annotations:
+    # The CRD comes from the cnpg-plugin-barman-cloud app; on a fresh cluster
+    # don't fail the dry run while it isn't there yet.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    destinationPath: s3://cnpg-backups/
+    endpointURL: http://garage.infrastructure.svc.cluster.local:3900
+    s3Credentials:
+      accessKeyId:
+        name: garage-backup-secret
+        key: access-key-id
+      secretAccessKey:
+        name: garage-backup-secret
+        key: secret-access-key
+      region:
+        name: garage-backup-secret
+        key: region
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      immediateCheckpoint: false
+      jobs: 2
+  instanceSidecarConfiguration:
+    # boto3 >= 1.36 sends checksums by default that S3-compatible stores do
+    # not always accept; only send/verify them when an API requires it.
+    # Changing this later restarts the Postgres pod, so it is set up front.
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
