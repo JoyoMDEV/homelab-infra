@@ -1,0 +1,63 @@
+# Second Renovate run, for repos on the homelab Forgejo (context-hub#62).
+# One Renovate run serves one platform; the GitHub run for homelab-infra is
+# renovate.yaml. Each repo carries its own renovate.json (requireConfig).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: renovate-forgejo
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://docs.renovatebot.com/helm-charts
+    chart: renovate
+    targetRevision: "46.456.1"
+    helm:
+      values: |
+        cronjob:
+          # Half an hour after the GitHub run (06:00).
+          schedule: "30 6 * * *"
+          successfulJobsHistoryLimit: 3
+          failedJobsHistoryLimit: 3
+
+        # RENOVATE_TOKEN: Forgejo token of the bot user 'renovate'.
+        # RENOVATE_GITHUB_COM_TOKEN: GitHub token, only for release notes and
+        # to avoid github.com rate limits on lookups.
+        existingSecret: renovate-forgejo-secret
+
+        renovate:
+          env:
+            RENOVATE_NODE_ARGS: "--max-old-space-size=1536"
+
+          # gitUrl "endpoint": clone over the in-cluster HTTP service instead
+          # of https://forgejo.homelab.local (no homelab CA needed).
+          config: |
+            {
+              "platform": "forgejo",
+              "endpoint": "http://forgejo.forgejo.svc.cluster.local/api/v1",
+              "gitUrl": "endpoint",
+              "gitAuthor": "Renovate Bot <renovate@homelab.local>",
+              "repositories": ["homelab/tofu", "joyo/portfolio"],
+              "autodiscover": false,
+              "onboarding": false,
+              "requireConfig": "required"
+            }
+
+        resources:
+          requests:
+            memory: 512Mi
+            cpu: 100m
+          limits:
+            memory: 2Gi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: automation
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
