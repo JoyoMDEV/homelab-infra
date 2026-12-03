@@ -9,6 +9,11 @@
     path: /usr/local/bin/k3s
   register: k3s_server_binary
 
+- name: Require a pinned k3s version
+  ansible.builtin.assert:
+    that: k3s_server_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
+    fail_msg: "k3s_server_version must be a pinned k3s release like v1.36.2+k3s1 (set k3s_version in group_vars/all/vars.yml), got '{{ k3s_server_version }}'"
+
 # Only runs on a fresh host. The current server (minipc) was not installed
 # this way: on 2026-11-27 the SQLite datastore, certificates and token were
 # moved over from the Hetzner k3s-server (context-hub#35). Keep these flags in
@@ -28,7 +33,7 @@
       --node-label location={{ location | default('home') }} \
       --tls-san {{ k3s_server_tailscale_ip.stdout }}
   environment:
-    INSTALL_K3S_VERSION: "{{ k3s_server_version | default(omit) }}"
+    INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
 
 - name: Wait for k3s to be ready
   ansible.builtin.command: k3s kubectl get nodes
