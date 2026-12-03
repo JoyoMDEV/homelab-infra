@@ -1,0 +1,33 @@
+# CloudNativePG operator (context-hub#57, #77). Until 2026-12 it was installed
+# by scripts/bootstrap-argocd.sh with `helm install` and no version, outside
+# ArgoCD. This app adopts that release: same release name, same chart
+# version (0.27.1 = operator 1.28.1), default values, so the rendered
+# objects are identical to what Helm installed.
+#
+# Before moving past 1.31: the Postgres backups use barmanObjectStore, which
+# is removed in 1.32. Migrate to the Barman Cloud plugin first (context-hub#57).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    targetRevision: "0.27.1"
+    helm:
+      releaseName: cnpg-operator
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infrastructure
+  # No automated sync yet: first sync by hand to adopt the existing release,
+  # then switch to automated (prune + selfHeal) in a follow-up.
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      # The CNPG CRDs are too large for client-side apply.
+      - ServerSideApply=true
