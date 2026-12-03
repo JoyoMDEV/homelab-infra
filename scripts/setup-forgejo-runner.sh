@@ -49,6 +49,7 @@ echo "==> Registriere Runner '${RUNNER_NAME}' in Forgejo..."
 # CLI argument (would be visible in the process list). VAULT_TOKEN in
 # vault_exec() does still appear in kubectl's argv, same as in every other
 # setup-*.sh script.
+# shellcheck disable=SC2016 # the sh -c script runs inside the pod
 RUNNER_UUID=$(printf '%s' "$SECRET" | kubectl exec -i -n forgejo deploy/forgejo -- \
   sh -c 'umask 077; f=$(mktemp); cat > "$f";
          forgejo forgejo-cli actions register --name "$1" --secret-file "$f"; rc=$?;
