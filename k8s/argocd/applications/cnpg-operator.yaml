@@ -24,9 +24,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: infrastructure
-  # No automated sync yet: first sync by hand to adopt the existing release,
-  # then switch to automated (prune + selfHeal) in a follow-up.
+  # Adopted by a manual sync on 2026-12-03 (no changes, operator not
+  # restarted), automated since.
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       # The CNPG CRDs are too large for client-side apply.
