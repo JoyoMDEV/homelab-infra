@@ -22,8 +22,13 @@
   "helm-values": {
     "enabled": true,
     "managerFilePatterns": [
-      "/k8s/argocd/applications/.*\\.ya?ml$/",
       "/k8s/charts/.*/values\\.ya?ml$/"
+    ]
+  },
+
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^k8s/(?!argocd/applications/|charts/).+\\.ya?ml$/"
     ]
   },
 
@@ -34,6 +39,27 @@
   "ansible": {
     "enabled": true
   },
+
+  "customManagers": [
+    {
+      "description": "Images in the Helm values that are inlined as a string in ArgoCD Applications (helm-values cannot parse those)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^k8s/argocd/applications/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "image:\\s+[\"']?(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9._-]+)[\"']?\\s",
+        "repository:\\s+[\"']?(?<depName>[a-z0-9][a-z0-9._/-]*)[\"']?\\s*\\n\\s+tag:\\s+[\"']?(?<currentValue>[A-Za-z0-9._-]+)[\"']?"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Versions in scripts and Ansible, marked with a '# renovate:' comment on the line above",
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/.+\\.sh$/", "/^ansible/.+\\.ya?ml$/", "/^Makefile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: versioning=(?<versioning>\\S+))?\\s*\\n[^\\n]*?(?<currentValue>v?\\d+\\.\\d+\\.\\d+[^\\s\"')]*)"
+      ]
+    }
+  ],
 
   "packageRules": [
     {
@@ -52,11 +78,41 @@
       "labels": ["dependencies", "terraform"]
     },
     {
-      "description": "Ignore Nextcloud initContainer image – must stay in sync mit Chart",
-      "matchPackageNames": ["nextcloud"],
-      "matchManagers": ["helm-values"],
-      "matchPaths": ["k8s/argocd/applications/nextcloud.yaml"],
-      "enabled": false
+      "description": "Forgejo: stay on the LTS line (15.x, supported until 2027-07-15). Non-LTS majors are short-lived (v16 was discontinued after 6 months); move to the next LTS by hand.",
+      "matchPackageNames": ["codeberg.org/forgejo/forgejo"],
+      "allowedVersions": "<16.0.0"
+    },
+    {
+      "description": "velero-plugin-for-aws 1.14.x belongs to Velero 1.18 (compatibility matrix in the plugin README); 1.15 is for Velero 1.19. Bump both together by hand.",
+      "matchPackageNames": ["velero/velero-plugin-for-aws"],
+      "allowedVersions": "<1.15.0"
+    },
+    {
+      "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B)",
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Never automerge core infrastructure and data stores, even for patches",
+      "matchPackageNames": [
+        "cilium",
+        "k3s-io/k3s",
+        "vault",
+        "hashicorp/vault",
+        "keycloakx",
+        "quay.io/keycloak/keycloak",
+        "cloudnative-pg",
+        "/^ghcr\\.io/cloudnative-pg//",
+        "redis",
+        "/^(docker\\.io/)?bitnami/redis$/",
+        "mongo"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Versions in scripts and Ansible are not rolled out by ArgoCD: the PR is a reminder to run the script/playbook, never automerge",
+      "matchFileNames": ["scripts/**", "ansible/**", "Makefile"],
+      "automerge": false
     }
   ]
 }

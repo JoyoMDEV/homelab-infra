@@ -39,6 +39,7 @@
   become: false
   gather_facts: false
   vars:
+    # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
     cilium_chart_version: "{{ cilium_version | default('1.16.5') }}"
     kubeconfig_path: "{{ playbook_dir }}/../../kubeconfig"
   tasks:
