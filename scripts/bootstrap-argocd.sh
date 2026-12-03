@@ -22,24 +22,11 @@ else
   echo "    Redis secret already exists, skipping"
 fi
 
-echo "==> Installing CloudNativePG Operator..."
-helm repo add cnpg https://cloudnative-pg.github.io/charts 2>/dev/null || true
-helm repo update
-if helm status cnpg-operator -n infrastructure &>/dev/null; then
-  echo "    CNPG operator already installed, upgrading..."
-  helm upgrade cnpg-operator cnpg/cloudnative-pg \
-    --namespace infrastructure --wait
-else
-  echo "    Installing CNPG operator..."
-  helm install cnpg-operator cnpg/cloudnative-pg \
-    --namespace infrastructure --create-namespace --wait
-fi
-
-echo "==> Waiting for CNPG CRDs to be ready..."
-kubectl wait --for=condition=Established crd/clusters.postgresql.cnpg.io --timeout=60s
-
-echo "==> Applying PostgreSQL cluster..."
-kubectl apply -f k8s/infrastructure/postgres-cluster.yaml
+# CloudNativePG: the operator is an ArgoCD app (k8s/argocd/applications/
+# cnpg-operator.yaml), the Postgres cluster comes with the infrastructure app.
+# Both sync once ArgoCD is up; nothing to install here (context-hub#57, #77).
+# Do not `helm install`/`helm upgrade` cnpg-operator by hand: it would bypass
+# the pinned version.
 
 echo "==> Installing ArgoCD via Helm..."
 helm repo add argo https://argoproj.github.io/argo-helm 2>/dev/null || true
