@@ -19,4 +19,3 @@ output "storage_box_webdav_url" {
   description = "WebDAV URL für manuellen Zugriff"
   value       = "https://${hcloud_storage_box.main.server}"
 }
-
