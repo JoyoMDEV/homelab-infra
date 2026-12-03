@@ -29,27 +29,16 @@ spec:
       owner: homelab
 
   # ── Backup via Barman + Garage ─────────────────────────────────────────────
-  backup:
-    barmanObjectStore:
-      destinationPath: s3://cnpg-backups/
-      endpointURL: http://garage.infrastructure.svc.cluster.local:3900
-      s3Credentials:
-        accessKeyId:
-          name: garage-backup-secret
-          key: access-key-id
-        secretAccessKey:
-          name: garage-backup-secret
-          key: secret-access-key
-        region:
-          name: garage-backup-secret
-          key: region
-      wal:
-        compression: gzip
-      data:
-        compression: gzip
-        immediateCheckpoint: false
-        jobs: 2
-    retentionPolicy: "30d"
+  # Backups and WAL archiving through the Barman Cloud plugin (ObjectStore
+  # garage-store in postgres-objectstore.yaml). Replaced the in-tree
+  # barmanObjectStore on 2026-12-03, which CNPG removes in 1.32
+  # (context-hub#57).
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: garage-store
+        serverName: homelab-pg
 
 ---
 # Täglicher Backup um 03:00 Uhr – nach Velero (02:00).
@@ -65,3 +54,6 @@ spec:
   cluster:
     name: homelab-pg
   immediate: false
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

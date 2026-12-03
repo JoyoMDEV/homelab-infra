@@ -15,7 +15,6 @@ set -euo pipefail
 #  Der originale Cluster (homelab-pg) wird NICHT berührt.
 #
 #  VORAUSSETZUNGEN:
-#  - kubectl cnpg Plugin installiert
 #  - Garage läuft und enthält mindestens einen Backup
 #  - CNPG Operator läuft im Cluster
 #
@@ -26,7 +25,6 @@ set -euo pipefail
 NAMESPACE="infrastructure"
 ORIGINAL_CLUSTER="homelab-pg"
 RESTORE_CLUSTER="homelab-pg-recovery-test"
-S3_SECRET="garage-backup-secret"
 
 echo ""
 echo "============================================"
@@ -39,12 +37,6 @@ echo ""
 # ─── Voraussetzungen prüfen ───────────────────────────────────────────────────
 echo "==> Prüfe Voraussetzungen..."
 
-if ! kubectl cnpg --help &>/dev/null; then
-  echo "    FEHLER: kubectl cnpg Plugin nicht installiert."
-  echo "    Installieren mit:"
-  echo "      curl -sSfL https://github.com/cloudnative-pg/cloudnative-pg/raw/main/hack/install-cnpg-plugin.sh | sudo sh -s -- -b /usr/local/bin"
-  exit 1
-fi
 
 # Neuesten Backup ermitteln
 LATEST_BACKUP=$(kubectl get backup -n "${NAMESPACE}" \
@@ -53,13 +45,12 @@ LATEST_BACKUP=$(kubectl get backup -n "${NAMESPACE}" \
 
 if [[ -z "${LATEST_BACKUP}" ]]; then
   echo "    FEHLER: Kein Backup gefunden in Namespace '${NAMESPACE}'."
-  echo "    Ersten Backup manuell triggern:"
-  echo "      kubectl cnpg backup ${ORIGINAL_CLUSTER} -n ${NAMESPACE}"
+  echo "    Ersten Backup manuell triggern (Barman-Cloud-Plugin):"
+  echo "      kubectl apply -f - <<< '{apiVersion: postgresql.cnpg.io/v1, kind: Backup, metadata: {name: manual-$(date +%s), namespace: ${NAMESPACE}}, spec: {cluster: {name: ${ORIGINAL_CLUSTER}}, method: plugin, pluginConfiguration: {name: barman-cloud.cloudnative-pg.io}}}'"
   exit 1
 fi
 
 echo "    Neuester Backup: ${LATEST_BACKUP} ✅"
-echo "    CNPG Plugin: verfügbar ✅"
 
 # Alten Test-Cluster aufräumen falls vorhanden
 if kubectl get cluster "${RESTORE_CLUSTER}" -n "${NAMESPACE}" &>/dev/null; then
@@ -93,25 +84,20 @@ spec:
       cpu: 100m
     limits:
       memory: 512Mi
+  # Restores the newest base backup plus WAL from the ObjectStore through the
+  # Barman Cloud plugin (context-hub#57). serverName must be the original
+  # cluster's name, otherwise the plugin looks under the test cluster's
+  # name. No spec.plugins here: the test cluster does not archive WAL.
   bootstrap:
     recovery:
-      backup:
-        name: ${LATEST_BACKUP}
+      source: ${ORIGINAL_CLUSTER}
   externalClusters:
     - name: ${ORIGINAL_CLUSTER}
-      barmanObjectStore:
-        destinationPath: s3://cnpg-backups/
-        endpointURL: http://garage.infrastructure.svc.cluster.local:3900
-        s3Credentials:
-          accessKeyId:
-            name: ${S3_SECRET}
-            key: access-key-id
-          secretAccessKey:
-            name: ${S3_SECRET}
-            key: secret-access-key
-          region:
-            name: ${S3_SECRET}
-            key: region
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: garage-store
+          serverName: ${ORIGINAL_CLUSTER}
 YAML
 
 echo "    Recovery-Cluster erstellt."
