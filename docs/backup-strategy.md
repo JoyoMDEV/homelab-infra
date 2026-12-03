@@ -15,9 +15,9 @@ Live-Daten und Backups liegen damit auf getrennten Geräten am selben Ort. Offsi
 
 | Komponente | Typ | Kritikalität | Sicherung |
 |---|---|---|---|
-| PostgreSQL (CNPG) | Datenbank | 🔴 Kritisch | ✅ CNPG Barman via Garage, offsite per restic |
+| PostgreSQL (CNPG) | Datenbank | 🔴 Kritisch | ✅ Barman-Cloud-Plugin nach Garage, offsite per restic |
 | Kubernetes Cluster State | K8s-Ressourcen | 🟠 Hoch | ✅ Velero (täglich 02:00, 14 Tage Retention) |
-| Nextcloud Nutzerdaten | Dateien | 🟠 Hoch | ❌ nicht gesichert (Storage Box entfällt) |
+| Nextcloud, Paperless, Vault, Vaultwarden | Dateien auf dem minipc | 🔴 Kritisch | ✅ CronJob `node-data-backup` (restic nach Garage `node-backups`, täglich 03:30), offsite per restic |
 | Forgejo (Repos, Issues, SQLite) | Git-Daten | 🟠 Hoch | ✅ Nächtlicher `forgejo dump` nach Garage (`forgejo-backups`) |
 | Kubernetes Secrets | Credentials | 🔴 Kritisch | ⚠️ Teilweise (Ansible Vault) |
 | TLS / CA | Zertifikate | 🟡 Mittel | ⚠️ Nur im Cluster-Secret |
@@ -30,7 +30,7 @@ Live-Daten und Backups liegen damit auf getrennten Geräten am selben Ort. Offsi
 
 **Architektur:**
 ```
-CNPG
+CNPG + Barman-Cloud-Plugin (Sidecar im Postgres-Pod, ObjectStore garage-store)
   → WAL-Archivierung (kontinuierlich) → Garage (s3://cnpg-backups/)
   → Base-Backup (täglich 03:00)       → Garage (s3://cnpg-backups/)
 
@@ -39,7 +39,8 @@ CNPG
 **Details:**
 - WAL-Archivierung: kontinuierlich, gzip-komprimiert
 - Base-Backup: täglich 03:00 Uhr via ScheduledBackup CRD
-- Retention CNPG: 30 Tage
+- Retention CNPG: 30 Tage (am ObjectStore `garage-store`)
+- Seit 2026-12-03 über das Barman-Cloud-Plugin (`k8s/infrastructure/postgres-objectstore.yaml`, ArgoCD-App `cnpg-plugin-barman-cloud`) statt `barmanObjectStore`, das CNPG in 1.32 entfernt. Gleicher Pfad und `serverName`, die älteren Backups bleiben nutzbar (context-hub#57).
 - Offsite über die restic-Kopie der Garage-Buckets (siehe "Offsite")
 
 **Recovery:**
@@ -47,12 +48,24 @@ CNPG
 # Recovery-Test ausführen (einmal pro Quartal empfohlen)
 make recovery-test
 
-# Manuellen Backup triggern
-kubectl cnpg backup homelab-pg -n infrastructure
+# Manuellen Backup triggern. Über das Plugin: ohne method: plugin nimmt CNPG
+# die alte barmanObjectStore-Methode und scheitert.
+kubectl apply -f - <<YAML
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  name: homelab-pg-manual-$(date +%s)
+  namespace: infrastructure
+spec:
+  cluster: {name: homelab-pg}
+  method: plugin
+  pluginConfiguration: {name: barman-cloud.cloudnative-pg.io}
+YAML
 
 # Backup Status prüfen
 kubectl get backup -n infrastructure
-kubectl cnpg status homelab-pg -n infrastructure
+kubectl get cluster homelab-pg -n infrastructure -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+kubectl get objectstore garage-store -n infrastructure -o jsonpath='{.status.serverRecoveryWindow}'
 ```
 
 **Recovery Zeit (getestet):** ~1 Minute für ~190 MB
@@ -137,16 +150,18 @@ make vault-edit
 
 | Zeit | Job | Ziel | Status |
 |---|---|---|---|
-| 03:00 | CNPG Base-Backup (ScheduledBackup) | Garage (Pi-HDD) | ✅ |
 | 02:00 | Velero Cluster-Backup | Garage (Pi-HDD) | ✅ |
-| 03:30 | Restic Nextcloud-Dateien | Backblaze B2 | ❌ geplant |
+| 02:30 | Forgejo-Dump | Garage (Pi-HDD) | ✅ |
+| 03:00 | CNPG Base-Backup (ScheduledBackup, Plugin) | Garage (Pi-HDD) | ✅ |
+| 03:30 | `node-data-backup` (Vault, Vaultwarden, Paperless, Nextcloud) | Garage (Pi-HDD) | ✅ |
+| 04:30 | Offsite-Kopie aller Buckets | Hetzner Storage Box | ✅ |
 
 ---
 
-## Bekannte Lücken (Stand 2026-11-27)
+## Bekannte Lücken (Stand 2026-12-03)
 
 - **Offsite erst seit 2026-11 wieder.** Vorher gab es seit dem 2026-10-18 keine Kopie außerhalb des Hauses (der alte Restic-Job scheiterte am nicht eingetragenen SSH-Key). Der Restore aus der Storage Box ist im Runbook beschrieben und sollte regelmäßig geprobt werden.
-- **PVC-Inhalte werden nicht gesichert.** Velero läuft ohne node-agent (`defaultVolumesToFsBackup: false`, `local-path` wird von Kopia nicht unterstützt). Gesichert werden nur Cluster-Objekte und die Postgres-Daten (CNPG). Nextcloud-/Paperless-Dateien, Overleaf und die Forgejo-Repos liegen nur auf dem jeweiligen Node (Forgejo zusätzlich als nächtlicher Dump in Garage).
+- **Velero sichert keine Volume-Inhalte.** Es läuft ohne node-agent, und die Daten-PVs auf dem minipc sind `hostPath`-PVs, die Velero nicht per Dateisicherung kann. Die Lücke schließt seit 2026-12-01 der CronJob `node-data-backup` (Runbook context-hub `homelab-infra/runbooks/node-data-backup.md`); Umstellung auf `local`-PVs + Velero: context-hub#69. Overleaf wird bewusst nicht gesichert.
 - MinIO ist entfernt, die alten Backups dort sind weg. CNPG hat in Garage eine neue Backup-Linie begonnen (erstes Base-Backup am 2026-10-20).
 - Die Storage Box wird nicht mehr genutzt (der Nextcloud-Mount ist entfernt). Die Terraform-Ressource `hcloud_storage_box.main` existiert noch und kann entfernt werden.
 
@@ -159,7 +174,7 @@ Seit dem Entfernen des Monitoring-Stacks gibt es **keine automatischen Alerts** 
 ```bash
 # Backup Status prüfen
 kubectl get backup -n infrastructure
-kubectl cnpg status homelab-pg -n infrastructure
+kubectl get cluster homelab-pg -n infrastructure   # ContinuousArchiving, LastBackupSucceeded in .status.conditions
 
 # Backups im Bucket (Größe/Objekte)
 kubectl exec -n infrastructure garage-0 -c garage -- /garage bucket info cnpg-backups
@@ -187,7 +202,7 @@ make recovery-test   # Verifiziert dass Backup funktioniert
 
 ## Offene Punkte / ToDos
 
-- [ ] **Restic CronJob** für Nextcloud-Dateien auf Backblaze B2 (Issue #5)
+- [x] **Dateien auf dem minipc sichern**: `node-data-backup` (context-hub#64)
 - [x] **Offsite-Kopie** der Garage-Buckets (context-hub#36)
 - [ ] **Recovery-Tests** einmal pro Quartal: `make recovery-test`
 
@@ -195,7 +210,7 @@ make recovery-test   # Verifiziert dass Backup funktioniert
 
 CronJob `backup/offsite-backup` (`k8s/infrastructure/offsite-backup.yaml`), täglich 04:30:
 
-1. `rclone sync` spiegelt `velero-backups`, `cnpg-backups`, `forgejo-backups` und `archive` mit einem reinen Lese-Key als Dateien in das Staging-Volume `offsite-staging` (minipc-SSD).
+1. `rclone sync` spiegelt `velero-backups`, `cnpg-backups`, `forgejo-backups`, `archive`, `tofu-state` und `node-backups` mit einem reinen Lese-Key als Dateien in das Staging-Volume `offsite-staging` (minipc-SSD).
 2. `restic backup` sichert das Staging-Volume nach `sftp:<storage-box>:restic-homelab` (Port 23). Clientseitig verschlüsselt, dedupliziert, Aufbewahrung 7 täglich / 4 wöchentlich / 6 monatlich, danach `restic check`.
 
 Zugangsdaten: Vault `homelab/backup/offsite-backup-secret`, angelegt von `scripts/setup-offsite-backup.sh`. **Das Restic-Passwort muss zusätzlich außerhalb des Clusters liegen** (Passwortmanager), sonst ist das Backup bei Totalverlust wertlos.
