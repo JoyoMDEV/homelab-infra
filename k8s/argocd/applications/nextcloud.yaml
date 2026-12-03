@@ -244,6 +244,11 @@ spec:
 
         nginx:
           enabled: true
+          # Chart 9 lowers the nginx default from 10G to 512M; keep large
+          # single-request uploads (WebDAV clients without chunking) working.
+          config:
+            serverBlockCustom: |
+              client_max_body_size 10G;
 
         persistence:
           enabled: true
@@ -278,7 +283,12 @@ spec:
           enabled: true
           initialDelaySeconds: 30
           periodSeconds: 10
-          failureThreshold: 60
+          # ~30 min. With nginx enabled the chart puts the probes on the nginx
+          # container (it checks /status.php). During the major upgrades
+          # 32 -> 33 -> 34 -> 35 (context-hub#54) `occ upgrade` runs in the
+          # nextcloud container; this keeps nginx from being restarted over
+          # and over while it waits.
+          failureThreshold: 180
 
         livenessProbe:
           enabled: true
@@ -287,22 +297,6 @@ spec:
         readinessProbe:
           enabled: true
           initialDelaySeconds: 30
-
-        initContainers:
-          - name: setup-nextcloud-apps
-            image: nextcloud:fpm-alpine
-            command:
-              - sh
-              - -c
-              - |
-                echo "==> initContainer: bereit."
-            volumeMounts:
-              - name: nextcloud-main
-                mountPath: /var/www/html
-              - name: homelab-ca
-                mountPath: /etc/ssl/certs/homelab-ca.pem
-                subPath: homelab-ca.crt
-                readOnly: true
 
   destination:
     server: https://kubernetes.default.svc
