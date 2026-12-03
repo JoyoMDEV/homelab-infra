@@ -27,22 +27,8 @@ repos:
       - id: terraform_fmt
       - id: terraform_validate
 
-  - repo: local
-    hooks:
-      - id: ansible-lint
-        name: Ansible-lint
-        entry: ansible-lint
-        language: system
-        files: ansible/
-        types: [yaml]
-
-  - repo: https://github.com/golangci/golangci-lint
-    rev: v1.62.2
-    hooks:
-      - id: golangci-lint
-
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
 

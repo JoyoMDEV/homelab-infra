@@ -1,0 +1,20 @@
+# Lint checks for every PR and push to main (context-hub#72).
+# Same yamllint version and config as the local pre-commit hook, so a commit
+# that passes locally also passes here.
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  yamllint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: yamllint
+        run: pipx run yamllint==1.35.1 -c .yamllint.yml -f github .
