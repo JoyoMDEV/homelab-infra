@@ -89,6 +89,11 @@
       "allowedVersions": "<1.15.0"
     },
     {
+      "description": "plugin-barman-cloud 0.9+ (plugin v0.16+) needs CNPG >= 1.30; we run 1.28. Lift together with the operator.",
+      "matchPackageNames": ["plugin-barman-cloud"],
+      "allowedVersions": "<0.9.0"
+    },
+    {
       "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B)",
       "matchUpdateTypes": ["patch"],
       "automerge": true
