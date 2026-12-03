@@ -203,4 +203,3 @@ Zugangsdaten: Vault `homelab/backup/offsite-backup-secret`, angelegt von `script
 Testlauf: `kubectl -n backup create job --from=cronjob/offsite-backup offsite-backup-test`
 
 Restore: siehe context-hub `homelab-infra/runbooks/offsite-backup-restore.md`.
-
