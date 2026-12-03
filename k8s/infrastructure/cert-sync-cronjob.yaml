@@ -117,7 +117,7 @@ spec:
               # depending on Bitnami's tag lifecycle at all. Re-pin
               # periodically by checking
               # https://hub.docker.com/v2/repositories/bitnami/kubectl/tags/latest.
-              image: bitnami/kubectl@sha256:b29d8c1665b70817259ceecaea16ab27aab6368b48daf485d19436c809067492
+              image: bitnami/kubectl@sha256:2e3118eead7cc4090a4a682f39b6532e8788955b3560e24694255d5bf6760e07
               command:
                 - /bin/sh
                 - -c
