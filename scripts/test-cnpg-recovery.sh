@@ -162,7 +162,11 @@ kubectl exec -n "${NAMESPACE}" "${RESTORE_POD}" -c postgres -- \
 echo ""
 echo "==> Recovery-Test erfolgreich!"
 echo ""
-read -rp "    Test-Cluster löschen? (J/n): " DELETE_CONFIRM
+# Without a terminal (automation) delete without asking: read would fail on
+# EOF and abort the script after a successful test.
+if [[ -t 0 ]]; then
+  read -rp "    Test-Cluster löschen? (J/n): " DELETE_CONFIRM
+fi
 DELETE_CONFIRM=${DELETE_CONFIRM:-J}
 
 if [[ "${DELETE_CONFIRM}" == "J" ]] || [[ "${DELETE_CONFIRM}" == "j" ]]; then
