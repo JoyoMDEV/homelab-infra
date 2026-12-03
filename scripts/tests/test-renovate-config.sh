@@ -19,6 +19,25 @@ REPO_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 
+echo "==> RE2 compatibility"
+# The in-cluster Renovate uses RE2, which has no lookaround. Locally RE2 often
+# fails to load ("RE2 not usable, falling back to RegExp"), and then a
+# pattern with (?! ...) passes here but breaks the real run (2026-12-03).
+python3 - "$REPO_DIR/renovate.json" <<'PY' || exit 1
+import json, re, sys
+bad = []
+def walk(v, path):
+    if isinstance(v, dict):
+        for k, x in v.items(): walk(x, f"{path}.{k}")
+    elif isinstance(v, list):
+        for i, x in enumerate(v): walk(x, f"{path}[{i}]")
+    elif isinstance(v, str) and re.search(r"\(\?<?[=!]", v):
+        bad.append(f"{path}: {v}")
+walk(json.load(open(sys.argv[1])), "renovate.json")
+for b in bad: print("FAIL: lookaround is not supported by RE2:", b)
+sys.exit(1 if bad else 0)
+PY
+
 echo "==> renovate-config-validator"
 (cd "$REPO_DIR" && "${NPX[@]}" renovate-config-validator --strict renovate.json) || {
   echo "FAIL: renovate.json is not valid"; exit 1; }

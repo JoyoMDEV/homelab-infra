@@ -28,7 +28,8 @@
 
   "kubernetes": {
     "managerFilePatterns": [
-      "/^k8s/(?!argocd/applications/|charts/).+\\.ya?ml$/"
+      "/^k8s/[^/]+\\.ya?ml$/",
+      "/^k8s/(homelab-dns|infrastructure|overleaf|security)/.+\\.ya?ml$/"
     ]
   },
 
