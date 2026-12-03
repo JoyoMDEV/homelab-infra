@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://vmware-tanzu.github.io/helm-charts
     chart: velero
-    targetRevision: "12.0.0"
+    targetRevision: "12.2.5"
     helm:
       values: |
         # ── Credentials ───────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ spec:
         # ── Init Container: AWS Plugin für S3-Kompatibilität (Garage) ───────────
         initContainers:
           - name: velero-plugin-for-aws
-            image: velero/velero-plugin-for-aws:v1.12.2
+            image: velero/velero-plugin-for-aws:v1.14.5
             imagePullPolicy: IfNotPresent
             volumeMounts:
               - mountPath: /target
