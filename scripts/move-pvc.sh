@@ -118,6 +118,7 @@ wait $RECV
 
 # ── 3. Verify ────────────────────────────────────────────────────────────────
 say "Prüfe ..."
+# shellcheck disable=SC2016 # expanded by the remote shell, not here
 SUM='cd $0 && echo "files=$(find . -type f | wc -l) dirs=$(find . -type d | wc -l) hash=$(find . -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-16)"'
 # kubectl exec against a node's kubelet occasionally drops with "EOF";
 # retry instead of letting set -e end the run silently.
