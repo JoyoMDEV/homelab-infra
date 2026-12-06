@@ -1,7 +1,7 @@
 ---
 # Traefik TLSStore: sets the default TLS certificate for all HTTPS routes.
 # The secret 'homelab-wildcard-tls' must exist in kube-system.
-# It is copied there by bootstrap-certmanager.sh (not managed by ArgoCD).
+# It is copied there by the cert-sync CronJob (k8s/infrastructure/cert-sync-cronjob.yaml).
 #
 # 'default' is a reserved name in Traefik - it applies to all IngressRoutes
 # that don't explicitly specify a certificate.

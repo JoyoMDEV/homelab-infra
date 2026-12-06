@@ -177,26 +177,10 @@ echo "==> Deploying cert-sync CronJob (automatic renewal sync)..."
 kubectl apply -f k8s/infrastructure/cert-sync-cronjob.yaml
 echo "    CronJob deployed. Runs daily at 03:00."
 
-# ─── Step 8: Apply Traefik TLS config ────────────────────────────────────────
-echo ""
-echo "==> Applying Traefik TLS configuration..."
-kubectl apply -f k8s/traefik-tls-config.yaml
-kubectl apply -f k8s/traefik-tlsstore.yaml
-
-echo "    Restarting Traefik to pick up new config..."
-# On a single-node cluster with hostPort, the old Pod must be deleted
-# before the new one can bind ports 80/443. Otherwise new Pod stays Pending.
-OLD_TRAEFIK=$(kubectl get pod -n "${TRAEFIK_NAMESPACE}" -l app.kubernetes.io/name=traefik \
-  -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
-kubectl rollout restart deployment/traefik -n "${TRAEFIK_NAMESPACE}" 2>/dev/null || true
-if [[ -n "${OLD_TRAEFIK}" ]]; then
-  echo "    Deleting old Traefik pod ${OLD_TRAEFIK} to free hostPort 80/443..."
-  kubectl delete pod "${OLD_TRAEFIK}" -n "${TRAEFIK_NAMESPACE}" --wait=false 2>/dev/null || true
-fi
-echo "    Waiting for new Traefik pod to be ready..."
-# Use || true so a slow rollout does not fail the whole script.
-# Traefik will still pick up the new cert even if the wait times out.
-kubectl rollout status deployment/traefik -n "${TRAEFIK_NAMESPACE}" --timeout=180s || true
+# ─── Step 8: Traefik TLS configuration ───────────────────────────────────────
+# The HelmChartConfig (hostNetwork, entrypoints) and the TLSStore that makes
+# homelab-wildcard-tls the default certificate live in k8s/traefik/ and are
+# synced by the ArgoCD app traefik-config (context-hub#78). Nothing to do here.
 
 # ─── Done ────────────────────────────────────────────────────────────────────
 echo ""

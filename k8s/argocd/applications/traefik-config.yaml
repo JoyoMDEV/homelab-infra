@@ -1,0 +1,31 @@
+# Configuration for the Traefik that k3s ships (context-hub#78): the
+# HelmChartConfig (hostNetwork, entrypoints bound to the Tailscale IP) and the
+# default TLSStore. The Traefik version itself comes with k3s.
+#
+# Until 2026-12 applied with kubectl apply; adopted here unchanged.
+#
+# No resources finalizer on purpose: deleting this app must not delete the
+# HelmChartConfig, or k3s would redeploy Traefik with its defaults (bound to
+# 0.0.0.0, no forgejo-ssh entrypoint).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik-config
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JoyoMDEV/homelab-infra.git
+    targetRevision: main
+    path: k8s/traefik
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Only the fields in the repo are owned; k3s defaults such as
+      # failurePolicy stay untouched.
+      - ServerSideApply=true

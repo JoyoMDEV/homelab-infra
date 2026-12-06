@@ -7,7 +7,7 @@ image:
 
 # Port shown in clone URLs. Forgejo itself listens on 2222 inside the pod;
 # Traefik exposes it on the node entrypoint "forgejo-ssh" (2223, see
-# k8s/traefik-tls-config.yaml and templates/ssh-ingressroute.yaml).
+# k8s/traefik/helmchartconfig.yaml and templates/ssh-ingressroute.yaml).
 sshPublicPort: 2223
 
 secretName: forgejo-secret
