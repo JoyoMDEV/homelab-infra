@@ -72,7 +72,7 @@ bootstrap: ## Bootstrap k8s services (one-time: CNPG, Redis, ArgoCD)
 	chmod +x scripts/bootstrap-argocd.sh
 	./scripts/bootstrap-argocd.sh
 
-bootstrap-certs: ## Bootstrap cert-manager + internal CA (one-time)
+bootstrap-certs: ## Seed the internal CA, issuer and wildcard cert (cert-manager itself comes from ArgoCD)
 	chmod +x scripts/bootstrap-certmanager.sh
 	./scripts/bootstrap-certmanager.sh
 

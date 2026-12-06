@@ -3,7 +3,7 @@ set -euo pipefail
 
 # =============================================================================
 #  bootstrap-certmanager.sh
-#  Installs cert-manager + creates an internal CA for *.homelab.local
+#  Seeds the internal CA for *.homelab.local into cert-manager (which ArgoCD installs)
 #
 #  SECRET MANAGEMENT:
 #  - CA private key is generated locally, pushed directly to Kubernetes,
@@ -27,38 +27,26 @@ TRAEFIK_NAMESPACE="kube-system"
 CA_CERT_DIR="./certs"
 CA_KEY_FILE="${CA_CERT_DIR}/homelab-ca.key"
 CA_CERT_FILE="${CA_CERT_DIR}/homelab-ca.crt"
-# renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
-CERT_MANAGER_VERSION="v1.17.0"
 
 echo "==> Checking dependencies..."
-for cmd in kubectl helm openssl; do
+for cmd in kubectl openssl; do
   if ! command -v "$cmd" &>/dev/null; then
     echo "    ERROR: $cmd not found. Please install it first."
     exit 1
   fi
 done
 
-# ─── Step 1: Install cert-manager via Helm ────────────────────────────────────
+# ─── Step 1: Wait for cert-manager ───────────────────────────────────────────
+# cert-manager itself is installed by ArgoCD
+# (k8s/argocd/applications/cert-manager.yaml) since 2026-12-06. This script
+# only seeds what the chart does not contain: the CA, the ClusterIssuer and
+# the wildcard certificate.
 echo ""
-echo "==> Installing cert-manager ${CERT_MANAGER_VERSION}..."
-helm repo add jetstack https://charts.jetstack.io 2>/dev/null || true
-helm repo update
-
-if helm status cert-manager -n "${NAMESPACE}" &>/dev/null; then
-  echo "    cert-manager already installed, upgrading..."
-  helm upgrade cert-manager jetstack/cert-manager \
-    --namespace "${NAMESPACE}" \
-    --version "${CERT_MANAGER_VERSION}" \
-    --set crds.enabled=true \
-    --wait
-else
-  helm install cert-manager jetstack/cert-manager \
-    --namespace "${NAMESPACE}" \
-    --create-namespace \
-    --version "${CERT_MANAGER_VERSION}" \
-    --set crds.enabled=true \
-    --wait
-fi
+echo "==> Waiting for cert-manager (installed by ArgoCD)..."
+until kubectl get deployment/cert-manager-webhook -n "${NAMESPACE}" &>/dev/null; do
+  echo "    cert-manager-webhook not there yet, is the ArgoCD app synced?"
+  sleep 10
+done
 
 echo "    Waiting for cert-manager webhooks to be ready..."
 kubectl wait --for=condition=available deployment/cert-manager-webhook \

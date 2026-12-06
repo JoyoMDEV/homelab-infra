@@ -1,0 +1,46 @@
+# cert-manager (context-hub#59, #77). Until 2026-12 it was installed by
+# scripts/bootstrap-certmanager.sh with `helm install`, outside ArgoCD. On
+# 2026-12-06 it was upgraded by hand 1.17.0 -> 1.18.6 -> 1.19.6 -> 1.20.5 ->
+# 1.21.3 (one minor at a time, skip x.y.0 releases with known re-issue bugs)
+# and then adopted here: same release name and values, so the rendered
+# objects are identical to what Helm installed.
+#
+# Upgrades: one minor at a time, read the upgrade notes first
+# (https://cert-manager.io/docs/releases/). The CA keypair, ClusterIssuer and
+# wildcard Certificate are not part of this chart, see
+# scripts/bootstrap-certmanager.sh and k8s/infrastructure/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: "v1.21.3"
+    helm:
+      releaseName: cert-manager
+      valuesObject:
+        crds:
+          enabled: true
+        # The startupapicheck Job is a post-install Helm hook. ArgoCD runs
+        # it as a PostSync hook on every sync, which only adds noise; the
+        # deployments' readiness covers the same ground.
+        startupapicheck:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # The issuer CRDs are ~150 KB, too close to the client-side apply
+      # annotation limit.
+      - ServerSideApply=true

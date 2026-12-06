@@ -58,7 +58,7 @@ EXPECTED=(
   "kubernetes|keinos/sqlite3|k8s/infrastructure/node-data-backup.yaml"
   "kubernetes|coredns/coredns|k8s/homelab-dns/deployment.yaml"
   "kubernetes|mongo|k8s/overleaf/mongo.yaml"
-  "regex|cert-manager|scripts/bootstrap-certmanager.sh"
+  "argocd|cert-manager|k8s/argocd/applications/cert-manager.yaml"
   "regex|cilium|ansible/playbooks/migrate-to-cilium.yml"
   "regex|k3s-io/k3s|ansible/inventory/group_vars/all/vars.yml"
 )
