@@ -1,6 +1,7 @@
-# Lint checks for every PR and push to main (context-hub#72).
-# Same yamllint version and config as the local pre-commit hook, so a commit
-# that passes locally also passes here.
+# Lint checks for every PR and push to main (context-hub#72, #74, #75).
+# Tool versions match the local pre-commit hooks where there is one, so a
+# commit that passes locally also passes here. Each job prints the command to
+# run it locally.
 name: lint
 
 on:
@@ -18,3 +19,98 @@ jobs:
       - uses: actions/checkout@v4
       - name: yamllint
         run: pipx run yamllint==1.35.1 -c .yamllint.yml -f github .
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Same version as the pre-commit hook (shellcheck-py v0.11.0.1).
+      # Local: pre-commit run shellcheck --all-files
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 pipx run --spec shellcheck-py==0.11.0.1 shellcheck
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.7
+      # Local: cd terraform && terraform fmt -check -recursive &&
+      #        terraform init -backend=false && terraform validate
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+      - name: terraform validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  renovate-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # RE2 compatibility, renovate-config-validator and an extract run that
+      # must find the dependencies listed in the script (context-hub#56).
+      # Local: nvm exec 24 scripts/tests/test-renovate-config.sh
+      - name: test-renovate-config
+        run: scripts/tests/test-renovate-config.sh
+
+  ansible-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ansible
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Local (from ansible/):
+      #   ansible-galaxy collection install -r collections/requirements.yml
+      #   uvx --python 3.13 --from ansible-lint==26.11.1 ansible-lint
+      - name: ansible-lint
+        # ansible.cfg points at .vault_password, which only exists locally.
+        # Lint never decrypts vault.yml (excluded in .ansible-lint), but
+        # ansible refuses to start without the file.
+        env:
+          ANSIBLE_VAULT_PASSWORD_FILE: /tmp/dummy-vault-password
+        run: |
+          echo dummy > /tmp/dummy-vault-password
+          pip install ansible-lint==26.11.1
+          ansible-galaxy collection install -r collections/requirements.yml
+          ansible-lint
+
+  kubeconform:
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.7.0
+      # Same as the cluster (ansible/inventory/group_vars/all/vars.yml).
+      KUBERNETES_VERSION: 1.36.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: install kubeconform
+        run: |
+          curl -sSfL -o /tmp/kubeconform.tgz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
+      # Plain manifests under k8s/ (not the Helm values or chart templates),
+      # plus the rendered local Forgejo chart. CRD schemas come from the
+      # datreeio CRDs catalog (ArgoCD, ESO, CNPG, cert-manager, Cilium, ...).
+      # Local: see the run block, kubeconform from github.com/yannh/kubeconform.
+      - name: kubeconform
+        run: |
+          set -o pipefail
+          KC=(kubeconform -strict -summary -output text
+              -kubernetes-version "$KUBERNETES_VERSION"
+              -schema-location default
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
+          find k8s -name '*.yaml' -not -path 'k8s/charts/*' -not -path 'k8s/values/*' \
+            -not -path 'k8s/coder-templates/*' -print0 | xargs -0 "${KC[@]}"
+          helm lint k8s/charts/forgejo
+          helm template forgejo k8s/charts/forgejo -n forgejo | "${KC[@]}"
