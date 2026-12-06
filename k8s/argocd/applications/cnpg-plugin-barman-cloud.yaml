@@ -2,8 +2,10 @@
 # in-tree barmanObjectStore backups, which CNPG removes in 1.32.
 # - Runs in the operator's namespace (infrastructure); the release manifest
 #   is hard-coded to cnpg-system, so the chart is used.
-# - Chart 0.8.1 = plugin v0.15.1, the last release that supports CNPG < 1.30
-#   (we run 1.28.1; 0.16.0 needs 1.30+). Bump together with the operator.
+# - Chart 0.9.0 = plugin v0.16.0, which needs CNPG 1.30+. Check the plugin's
+#   minimum CNPG version before upgrading the plugin or the operator. A new
+#   plugin version reaches the sidecar in the Postgres pod only when that pod
+#   restarts.
 # - Needs cert-manager (the chart creates its own Issuer and Certificates).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -17,7 +19,7 @@ spec:
   source:
     repoURL: https://cloudnative-pg.github.io/charts
     chart: plugin-barman-cloud
-    targetRevision: "0.8.1"
+    targetRevision: "0.9.0"
     helm:
       releaseName: plugin-barman-cloud
       values: |
