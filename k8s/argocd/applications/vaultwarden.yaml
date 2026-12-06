@@ -58,7 +58,13 @@ spec:
           password:
             existingSecretKey: "SMTP_PASSWORD"
 
-        timezone: "Europe/Berlin"
+        # Chart-Key heißt timeZone; "timezone" wurde bis 2026-12 ignoriert.
+        timeZone: "Europe/Berlin"
+
+        # Das Chart rendert TRASH_AUTO_DELETE_DAYS immer, leer ist ungültig
+        # (Fehler beim Start). 30 Tage wie bei Bitwarden; vorher blieben
+        # gelöschte Einträge unbegrenzt im Papierkorb.
+        trashAutoDeleteDays: "30"
 
   destination:
     server: https://kubernetes.default.svc

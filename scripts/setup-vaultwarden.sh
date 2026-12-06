@@ -5,7 +5,8 @@ set -euo pipefail
 #  setup-vaultwarden.sh
 #  Schreibt die Vaultwarden Secrets nach Vault:
 #
-#    - homelab/security/vaultwarden-secret  (admin-token)
+#    - homelab/security/vaultwarden-secret  (admin-token, Argon2-PHC-Hash
+#      des Tokens; der Klartext wird nur einmal angezeigt)
 #      → ExternalSecret 'vaultwarden-secret', Kubernetes Secret 'vaultwarden-secret'
 #      → referenziert in values.yaml unter adminToken.existingSecret
 #
@@ -19,6 +20,7 @@ set -euo pipefail
 #
 #  VORAUSSETZUNGEN:
 #  - VAULT_TOKEN als Env-Var gesetzt
+#  - argon2 CLI (brew install argon2 / apt install argon2)
 #
 #  USAGE:
 #    export VAULT_TOKEN="..."
@@ -32,6 +34,7 @@ SMTP_PATH="security/vaultwarden-smtp"
 NAMESPACE="security"
 
 : "${VAULT_TOKEN:?Bitte VAULT_TOKEN als Env-Var setzen}"
+command -v argon2 >/dev/null || { echo "argon2 fehlt (brew install argon2)"; exit 1; }
 
 vault_kv_get() {
   kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
@@ -77,6 +80,9 @@ if [[ -n "${EXISTING_ADMIN_TOKEN}" ]]; then
 else
   echo "==> Generiere neuen Admin-Token..."
   ADMIN_TOKEN=$(openssl rand -base64 48)
+  # Vaultwarden akzeptiert einen Argon2-PHC-String statt des Klartexts;
+  # Parameter wie in der Vaultwarden-Wiki (OWASP-Preset).
+  ADMIN_TOKEN_HASH=$(echo -n "${ADMIN_TOKEN}" | argon2 "$(openssl rand -base64 32)" -e -id -k 19456 -t 2 -p 1)
 
   echo ""
   echo "    ┌──────────────────────────────────────────────────────────┐"
@@ -92,8 +98,8 @@ else
   read -rsp "    Enter drücken um fortzufahren (Token wurde gesichert)..." _
   echo ""
 
-  vault_kv_put "${ADMIN_PATH}" "admin-token=${ADMIN_TOKEN}"
-  echo "    Admin-Token nach Vault geschrieben ('homelab/${ADMIN_PATH}')."
+  vault_kv_put "${ADMIN_PATH}" "admin-token=${ADMIN_TOKEN_HASH}"
+  echo "    Admin-Token-Hash nach Vault geschrieben ('homelab/${ADMIN_PATH}')."
 fi
 
 # ─── SMTP-Credentials abfragen ────────────────────────────────────────────────
