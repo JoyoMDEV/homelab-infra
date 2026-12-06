@@ -1,0 +1,43 @@
+# CRD for Garage's Kubernetes discovery (context-hub#80). Garage publishes
+# itself as a GarageNode every minute, but only creates this CRD inside its
+# peer discovery, which never runs on a single node with replication_factor
+# 1. Without it Garage logged "Error while publishing node to Kubernetes:
+# ApiError: 404" every minute. The Garage app sets kubernetesSkipCrd: true,
+# so Garage does not try to apply its own copy over this one.
+# Schema mirrors GarageNode::crd() in garage src/rpc/kubernetes.rs (v2.6.0).
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: garagenodes.deuxfleurs.fr
+spec:
+  group: deuxfleurs.fr
+  names:
+    kind: GarageNode
+    plural: garagenodes
+    singular: garagenode
+    shortNames: []
+  scope: Namespaced
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources: {}
+      schema:
+        openAPIV3Schema:
+          title: GarageNode
+          description: Auto-generated derived type for Node via `CustomResource`
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [address, hostname, port]
+              properties:
+                address:
+                  type: string
+                hostname:
+                  type: string
+                port:
+                  type: integer
+                  minimum: 0
+                  maximum: 65535

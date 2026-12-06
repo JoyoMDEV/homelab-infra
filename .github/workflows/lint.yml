@@ -108,6 +108,8 @@ jobs:
           set -o pipefail
           KC=(kubeconform -strict -summary -output text
               -kubernetes-version "$KUBERNETES_VERSION"
+              # No published schema for the CRD kind itself.
+              -skip CustomResourceDefinition
               -schema-location default
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
           find k8s -name '*.yaml' -not -path 'k8s/charts/*' -not -path 'k8s/values/*' \
