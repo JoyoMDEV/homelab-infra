@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# Routes pod traffic to Tailscale IPs through Tailscale's table 52, whatever
+# the packet mark. Cilium puts the endpoint's security identity into bits
+# 16-31 of the skb mark. For an identity with (id % 256) == 8 that matches
+# Tailscale's bypass rule "fwmark 0x80000/0xff0000 lookup main" (priority
+# 5210), so the pod's packets to other nodes (API server included) leave via
+# eth0 with the LAN address and never get an answer. Hit garage-0 with
+# identity 264 on 2026-12-06 (context-hub#80).
+# The mark also survives Cilium's VXLAN encapsulation: the pod's replies to
+# pods on the other node leave as UDP {{ tailscale_cilium_tunnel_port }} from the node's own
+# address, so a second rule covers the tunnel port.
+# Priorities {{ tailscale_pod_rule_priority }}/{{ tailscale_pod_rule_priority + 1 }} sit just before Tailscale's own rules
+# (5210-5270); tailscaled only manages those, so it leaves these alone.
+# Destinations without a route in table 52 fall through as before.
+[Unit]
+Description=Route k3s pod traffic to Tailscale peers via table 52
+After=network-pre.target
+Before=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/sbin/ip rule show priority {{ tailscale_pod_rule_priority }} | grep -q "from {{ tailscale_blocked_pod_cidr }} lookup 52" || /usr/sbin/ip rule add from {{ tailscale_blocked_pod_cidr }} lookup 52 priority {{ tailscale_pod_rule_priority }}'
+ExecStart=/bin/sh -c '/usr/sbin/ip rule show priority {{ tailscale_pod_rule_priority + 1 }} | grep -q "ipproto udp dport {{ tailscale_cilium_tunnel_port }} lookup 52" || /usr/sbin/ip rule add ipproto udp dport {{ tailscale_cilium_tunnel_port }} lookup 52 priority {{ tailscale_pod_rule_priority + 1 }}'
+ExecStop=-/usr/sbin/ip rule del from {{ tailscale_blocked_pod_cidr }} lookup 52 priority {{ tailscale_pod_rule_priority }}
+ExecStop=-/usr/sbin/ip rule del ipproto udp dport {{ tailscale_cilium_tunnel_port }} lookup 52 priority {{ tailscale_pod_rule_priority + 1 }}
+
+[Install]
+WantedBy=multi-user.target

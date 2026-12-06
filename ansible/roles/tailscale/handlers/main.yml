@@ -6,3 +6,10 @@
     daemon_reload: true
   # On a first run in --check the unit file does not exist yet.
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Restart tailscale-pod-rule
+  ansible.builtin.systemd:
+    name: tailscale-pod-rule
+    state: restarted
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"

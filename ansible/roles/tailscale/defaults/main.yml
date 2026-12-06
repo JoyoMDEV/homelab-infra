@@ -2,6 +2,13 @@
 tailscale_auth_key: "{{ vault_tailscale_auth_key }}"
 
 # k3s pod CIDR (k3s default, not overridden). Tailscale must never use an
-# address from it as a peer endpoint, see templates/tailscale-no-podcidr.service.j2.
+# address from it as a peer endpoint, see templates/tailscale-no-podcidr.service.j2,
+# and pod traffic to Tailscale IPs must use table 52, see
+# templates/tailscale-pod-rule.service.j2.
 tailscale_blocked_pod_cidr: "10.42.0.0/16"
 tailscale_port: 41641
+# Must be lower than Tailscale's own ip rules (5210 and up). The tunnel-port
+# rule uses this priority + 1.
+tailscale_pod_rule_priority: 5200
+# Cilium's VXLAN port, tunnelPort in ansible/files/cilium-values.yaml.
+tailscale_cilium_tunnel_port: 8473
