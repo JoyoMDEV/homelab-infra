@@ -34,6 +34,14 @@ ARGOCD_CHART_VERSION=$(awk '/chart: argo-cd/{f=1} f && /targetRevision:/{gsub(/"
   k8s/argocd/applications/argocd.yaml)
 : "${ARGOCD_CHART_VERSION:?could not read the argo-cd chart version from k8s/argocd/applications/argocd.yaml}"
 
+# The chart does not create argocd-secret (configs.secret.createSecret: false
+# in k8s/values/argocd.yaml); ArgoCD fills it in on first start.
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+if ! kubectl get secret argocd-secret -n argocd &>/dev/null; then
+  kubectl create secret generic argocd-secret -n argocd
+  kubectl label secret argocd-secret -n argocd app.kubernetes.io/part-of=argocd app.kubernetes.io/name=argocd-secret
+fi
+
 echo "==> Installing ArgoCD ${ARGOCD_CHART_VERSION} via Helm..."
 helm repo add argo https://argoproj.github.io/argo-helm 2>/dev/null || true
 helm repo update
