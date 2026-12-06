@@ -39,7 +39,11 @@ spec:
                 cluster_address              = "[::]:8201"
                 # Kein Vault-Token für den /v1/sys/metrics-Scrape nötig -
                 # Prometheus läuft im selben Cluster, kein externer Zugriff.
-                unauthenticated_metrics_access = true
+                # Gehört in den telemetry-Block des Listeners; direkt im
+                # listener ignorierte Vault die Option (403 bis 2026-12).
+                telemetry {
+                  unauthenticated_metrics_access = true
+                }
               }
 
               storage "file" {
@@ -99,6 +103,58 @@ spec:
               mountPath: /usr/local/share/ca-certificates/homelab-ca.crt
               subPath: homelab-ca.crt
               readOnly: true
+
+          # ── Audit-Log-Rotation (context-hub#71) ────────────────────────────
+          # Das file-Audit-Device schreibt nach /vault/data/audit.log und
+          # rotiert nicht selbst (bis 2026-12-06 auf 4 GB gewachsen). Der
+          # Sidecar verschiebt die Datei einmal am Tag nach audit-archive/,
+          # schickt Vault ein SIGHUP (öffnet das Audit-File neu, braucht
+          # shareProcessNamespace), komprimiert sie und löscht Archive älter
+          # als 14 Tage. audit-legacy-* (das alte Log) fällt nicht unter die
+          # Retention. Gleiches Image wie Vault (busybox-Tools, uid 100).
+          shareProcessNamespace: true
+          extraContainers:
+            - name: audit-rotate
+              image: hashicorp/vault:1.21.4  # = server.image.tag
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  log=/vault/data/audit.log
+                  dir=/vault/data/audit-archive
+                  mkdir -p "$dir"
+                  while true; do
+                    today=$(date +%F)
+                    if [ "$(cat "$dir/.last-rotation" 2>/dev/null)" != "$today" ]; then
+                      if [ -s "$log" ]; then
+                        f="$dir/audit-$(date +%Y%m%dT%H%M%S).log"
+                        mv "$log" "$f"
+                        pkill -HUP -x vault
+                        sleep 10
+                        # Only compress once Vault writes to a new file;
+                        # otherwise (sealed, not running) the next run does.
+                        [ -e "$log" ] && gzip -6 "$f"
+                      fi
+                      find "$dir" -name 'audit-2*.log' -mtime +0 -exec gzip -6 {} \;
+                      find "$dir" -name 'audit-2*.log.gz' -mtime +14 -delete
+                      echo "$today" > "$dir/.last-rotation"
+                      echo "$(date -Iseconds) rotation done"
+                    fi
+                    sleep 3600
+                  done
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /vault/data
 
           # ── Extra Environment ───────────────────────────────────────────────
           extraEnvironmentVars:
