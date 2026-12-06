@@ -1,0 +1,10 @@
+# ansible-lint config (context-hub#75). Run from ansible/:
+#   uvx --python 3.13 --from ansible-lint==26.11.1 ansible-lint
+# CI: .github/workflows/lint.yml (installs collections/requirements.yml first).
+skip_list:
+  # Task names like "{{ inventory_hostname }}: drain" put the host first on
+  # purpose, so the output groups by node.
+  - name[template]
+exclude_paths:
+  # ansible-vault encrypted, cannot be parsed without the vault password.
+  - inventory/group_vars/all/vault.yml

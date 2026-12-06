@@ -82,13 +82,15 @@
     kubeconfig_path: "{{ playbook_dir }}/../../kubeconfig"
   tasks:
     - name: "{{ inventory_hostname }}: cordon"
-      # noqa command-instead-of-module
+      # noqa command-instead-of-module command-instead-of-shell
+      changed_when: true
       ansible.builtin.shell: "KUBECONFIG={{ kubeconfig_path }} kubectl cordon {{ inventory_hostname }}"
       delegate_to: localhost
       become: false
 
     - name: "{{ inventory_hostname }}: drain"
       # noqa command-instead-of-module risky-shell-pipe
+      changed_when: true
       ansible.builtin.shell: >
         KUBECONFIG={{ kubeconfig_path }} kubectl drain {{ inventory_hostname }}
         --ignore-daemonsets --delete-emptydir-data --timeout=180s
@@ -120,7 +122,8 @@
       until: node_ready.stdout == "True"
 
     - name: "{{ inventory_hostname }}: uncordon"
-      # noqa command-instead-of-module
+      # noqa command-instead-of-module command-instead-of-shell
+      changed_when: true
       ansible.builtin.shell: "KUBECONFIG={{ kubeconfig_path }} kubectl uncordon {{ inventory_hostname }}"
       delegate_to: localhost
       become: false
@@ -154,7 +157,8 @@
       when: not (migrate_control_plane | default(false) | bool)
 
     - name: "{{ inventory_hostname }}: cordon"
-      # noqa command-instead-of-module
+      # noqa command-instead-of-module command-instead-of-shell
+      changed_when: true
       ansible.builtin.shell: "KUBECONFIG={{ kubeconfig_path }} kubectl cordon {{ inventory_hostname }}"
       delegate_to: localhost
       become: false
@@ -182,6 +186,7 @@
 
     - name: "{{ inventory_hostname }}: drain"
       # noqa command-instead-of-module risky-shell-pipe
+      changed_when: true
       ansible.builtin.shell: >
         KUBECONFIG={{ kubeconfig_path }} kubectl drain {{ inventory_hostname }}
         --ignore-daemonsets --delete-emptydir-data --timeout=180s
@@ -213,7 +218,8 @@
       until: server_node_ready.stdout == "True"
 
     - name: "{{ inventory_hostname }}: uncordon"
-      # noqa command-instead-of-module
+      # noqa command-instead-of-module command-instead-of-shell
+      changed_when: true
       ansible.builtin.shell: "KUBECONFIG={{ kubeconfig_path }} kubectl uncordon {{ inventory_hostname }}"
       delegate_to: localhost
       become: false
@@ -250,19 +256,22 @@
   tasks:
     - name: Flannel-DaemonSet entfernen (falls noch vorhanden)
       # noqa command-instead-of-module
+      changed_when: true
       ansible.builtin.shell: >
         KUBECONFIG={{ kubeconfig_path }} kubectl -n kube-system delete
         daemonset kube-flannel --ignore-not-found
 
     - name: Cilium auf cni.exclusive=true umstellen (jetzt sicher, kein Flannel mehr)
       # noqa command-instead-of-module
+      changed_when: true
       ansible.builtin.shell: >
         helm upgrade cilium cilium/cilium --reuse-values
         --namespace kube-system --kubeconfig {{ kubeconfig_path }}
         --set cni.exclusive=true
 
     - name: Cilium Connectivity-Test
-      # noqa command-instead-of-module no-changed-when
+      # noqa command-instead-of-module no-changed-when command-instead-of-shell
+      changed_when: false
       ansible.builtin.shell: "cilium connectivity test --kubeconfig {{ kubeconfig_path }}"
       register: connectivity_test
       failed_when: "'All tests successful' not in connectivity_test.stdout"

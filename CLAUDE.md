@@ -27,4 +27,4 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 
 ## Linting
 
-`pre-commit` (not installed locally as of writing) runs `yamllint`, `ansible-lint`, `terraform fmt`/`validate`, `shellcheck`, and `gitleaks` on commit — see `.pre-commit-config.yaml`. A project hook auto-runs `yamllint`/`terraform fmt` on file edits when those tools are available locally.
+`pre-commit` runs `yamllint`, `terraform fmt`/`validate`, `shellcheck`, and `gitleaks` on commit — see `.pre-commit-config.yaml`. CI (`.github/workflows/lint.yml`) runs on every PR: yamllint, shellcheck, terraform, the Renovate config test (`scripts/tests/test-renovate-config.sh`), ansible-lint (config `ansible/.ansible-lint`) and kubeconform on `k8s/` plus the rendered Forgejo chart. Each job's comment has the local command. A project hook auto-runs `yamllint`/`terraform fmt` on file edits when those tools are available locally.

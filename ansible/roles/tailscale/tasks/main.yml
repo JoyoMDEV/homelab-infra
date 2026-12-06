@@ -44,8 +44,9 @@
 # All nodes accept Tailscale DNS. The server used to run with
 # --accept-dns=false so the Samba AD DC on it could own DNS; Samba is gone
 # (2026-11) and homelab.local now comes from homelab-dns via split DNS.
-# noqa no-changed-when
 - name: Authenticate Tailscale
+  # Only runs when the node is logged out (when: below).
+  changed_when: true
   ansible.builtin.command: >
     tailscale up
     --auth-key={{ tailscale_auth_key }}
