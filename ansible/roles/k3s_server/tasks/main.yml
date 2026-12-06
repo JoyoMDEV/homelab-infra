@@ -18,8 +18,9 @@
 # this way: on 2026-11-27 the SQLite datastore, certificates and token were
 # moved over from the Hetzner k3s-server (context-hub#35). Keep these flags in
 # line with /etc/systemd/system/k3s.service on the minipc.
-# noqa command-instead-of-module no-changed-when risky-shell-pipe
 - name: Install k3s server
+  # Runs only on a fresh host (when: below), curl | sh is the k3s installer.
+  # noqa command-instead-of-module no-changed-when risky-shell-pipe
   when: not k3s_server_binary.stat.exists
   ansible.builtin.shell: |
     curl -sfL https://get.k3s.io | sh -s - server \

@@ -5,9 +5,9 @@
 
 - name: Prüfen, dass Tailscale-Interface existiert, bevor wir SSH einschränken
   ansible.builtin.command: tailscale ip -4
-  register: tailscale_check
+  register: hardening_tailscale_check
   changed_when: false
-  failed_when: tailscale_check.rc != 0 or tailscale_check.stdout == ""
+  failed_when: hardening_tailscale_check.rc != 0 or hardening_tailscale_check.stdout == ""
 
 - name: Alte, offene SSH/k3s-API-Regeln entfernen (falls von der common-Rolle noch vorhanden)
   community.general.ufw:
@@ -30,7 +30,7 @@
     proto: tcp
     comment: "SSH (Tailscale only)"
 
-- name: k3s-API auf Tailscale-Interface beschränken
+- name: Zugriff auf die k3s-API auf das Tailscale-Interface beschränken
   community.general.ufw:
     rule: allow
     interface: tailscale0
