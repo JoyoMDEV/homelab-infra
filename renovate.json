@@ -53,6 +53,15 @@
       "datasourceTemplate": "docker"
     },
     {
+      "description": "CNPG Cluster imageName (the kubernetes manager only reads image:)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^k8s/infrastructure/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "imageName:\\s+[\"']?(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9._-]+)[\"']?\\s"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
       "description": "Versions in scripts and Ansible, marked with a '# renovate:' comment on the line above",
       "customType": "regex",
       "managerFilePatterns": ["/^scripts/.+\\.sh$/", "/^ansible/.+\\.ya?ml$/", "/^Makefile$/"],
@@ -87,6 +96,11 @@
       "description": "velero-plugin-for-aws 1.14.x belongs to Velero 1.18 (compatibility matrix in the plugin README); 1.15 is for Velero 1.19. Bump both together by hand.",
       "matchPackageNames": ["velero/velero-plugin-for-aws"],
       "allowedVersions": "<1.15.0"
+    },
+    {
+      "description": "PostgreSQL majors need a planned upgrade (CNPG major upgrade, extensions, backups first); only minors from Renovate.",
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "allowedVersions": "<19"
     },
     {
       "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B)",
