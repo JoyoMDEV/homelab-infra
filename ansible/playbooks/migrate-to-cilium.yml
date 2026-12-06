@@ -40,7 +40,7 @@
   gather_facts: false
   vars:
     # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
-    cilium_chart_version: "{{ cilium_version | default('1.16.5') }}"
+    cilium_chart_version: "{{ cilium_version | default('1.20.5') }}"
     kubeconfig_path: "{{ playbook_dir }}/../../kubeconfig"
   tasks:
     - name: Vorherigen (ggf. defekten) Cilium-Helm-Release entfernen, NUR mit explizitem force_clean_reinstall=true
