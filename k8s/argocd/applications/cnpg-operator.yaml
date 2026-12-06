@@ -1,11 +1,13 @@
 # CloudNativePG operator (context-hub#57, #77). Until 2026-12 it was installed
-# by scripts/bootstrap-argocd.sh with `helm install` and no version, outside
-# ArgoCD. This app adopts that release: same release name, same chart
-# version (0.27.1 = operator 1.28.1), default values, so the rendered
-# objects are identical to what Helm installed.
+# by scripts/bootstrap-argocd.sh with `helm install`, outside ArgoCD; this app
+# adopted that release (same release name, chart 0.27.1 = operator 1.28.1) on
+# 2026-12-03. Upgraded to 0.29.2 = operator 1.30.2 on 2026-12-06.
 #
-# Before moving past 1.31: the Postgres backups use barmanObjectStore, which
-# is removed in 1.32. Migrate to the Barman Cloud plugin first (context-hub#57).
+# An operator upgrade restarts the single homelab-pg instance (short Postgres
+# outage, clients reconnect). Backups run through the Barman Cloud plugin
+# (cnpg-plugin-barman-cloud.yaml), so the barmanObjectStore removal in 1.32
+# does not matter; check the plugin's minimum CNPG version before upgrading
+# either of the two.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -18,7 +20,7 @@ spec:
   source:
     repoURL: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    targetRevision: "0.27.1"
+    targetRevision: "0.29.2"
     helm:
       releaseName: cnpg-operator
   destination:
