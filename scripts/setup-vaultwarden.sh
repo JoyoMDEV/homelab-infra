@@ -39,14 +39,14 @@ command -v argon2 >/dev/null || { echo "argon2 fehlt (brew install argon2)"; exi
 vault_kv_get() {
   kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv get -field="$2" "secret/$1" 2>/dev/null || true
+    vault kv get -field="$2" "secret/homelab/$1" 2>/dev/null || true
 }
 
 vault_kv_put() {
   local path="$1"; shift
   kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv put "secret/${path}" "$@" >/dev/null
+    vault kv put "secret/homelab/${path}" "$@" >/dev/null
 }
 
 echo ""

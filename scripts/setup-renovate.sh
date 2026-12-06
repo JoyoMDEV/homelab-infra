@@ -26,7 +26,7 @@ vault_kv_put() {
   local path="$1"; shift
   kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv put "secret/${path}" "$@" >/dev/null
+    vault kv put "secret/homelab/${path}" "$@" >/dev/null
 }
 
 echo ""
