@@ -20,7 +20,7 @@ Kubernetes cluster on two home nodes (mini PC + Raspberry Pi), managed with Ansi
 CNI:     Cilium (migrated from Flannel, see docs/cilium-migration.md;
          kube-proxy still active, replacement not yet done)
 DNS:     *.homelab.local → homelab-dns CoreDNS on the minipc (Tailscale Split DNS)
-Ingress: Traefik (hostPort 80/443) → Services
+Ingress: Traefik (hostNetwork, 80/443) → Services
 TLS:     cert-manager internal CA → Wildcard *.homelab.local
 Secrets: HashiCorp Vault → External Secrets Operator → K8s Secrets
 CI/CD:   Forgejo Actions → Runner (Docker-in-Docker) → Job-Container
@@ -171,7 +171,7 @@ Application and ExternalSecret together.
 - k3s cluster (Cilium CNI over tailscale0)
 
 ### Via Bootstrap Scripts (one-time, pre-Vault)
-- Traefik hostPort config (80/443) + HTTP→HTTPS redirect
+- Traefik hostNetwork config (80/443) + HTTP→HTTPS redirect
 - CloudNativePG operator + shared PostgreSQL cluster (`homelab-pg`)
 - Redis (Bitnami)
 - ArgoCD + root App-of-Apps
@@ -342,7 +342,7 @@ exposed to the internet (the public Traefik instance + Authelia were removed in 
 - [x] Ansible: common, hardening, tailscale, k3s_server, k3s_agent
 - [x] Wildcard DNS for *.homelab.local over Tailscale (Samba AD DC until 2026-11, now CoreDNS `homelab-dns`)
 - [x] k3s cluster over Tailscale, migrated Flannel → Cilium
-- [x] Traefik ingress (hostPort 80/443) + HTTP→HTTPS redirect
+- [x] Traefik ingress (hostNetwork, 80/443) + HTTP→HTTPS redirect
 - [x] ArgoCD bootstrap + App-of-Apps
 - [x] CloudNativePG + shared PostgreSQL cluster
 - [x] Redis

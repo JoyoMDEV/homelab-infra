@@ -7,7 +7,7 @@ Installs and configures k3s as a single-node control plane. The cluster communic
 - Installs k3s via the official install script
 - Binds k3s to the Tailscale IP (`--node-ip`, `--flannel-iface tailscale0`)
 - Adds TLS SANs for both the Tailscale IP and the public IP
-- Disables the built-in `servicelb` load balancer (Traefik handles ingress via hostPort)
+- Disables the built-in `servicelb` load balancer (Traefik handles ingress with hostNetwork)
 - Labels the node with `role=server` and `location=cloud`
 - Fetches the kubeconfig and rewrites the server address to the Tailscale IP
 - Outputs the node join token for worker nodes
