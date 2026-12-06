@@ -23,7 +23,7 @@ Single pod, SQLite on a 20 Gi PVC, chart in `k8s/charts/forgejo`, ArgoCD app
 
 Git über SSH läuft über Port **2223** (`ssh://git@forgejo.homelab.local:2223/<owner>/<repo>.git`):
 
-- Traefik-Entrypoint `forgejo-ssh` in `k8s/traefik-tls-config.yaml`, gebunden an die Tailscale-IP jedes Nodes. Die HelmChartConfig wird **manuell** angewendet (nicht per ArgoCD): `kubectl apply -f k8s/traefik-tls-config.yaml`. Das rollt den Traefik-DaemonSet neu aus (Node für Node, kurze Unterbrechung pro Node).
+- Traefik-Entrypoint `forgejo-ssh` in `k8s/traefik/helmchartconfig.yaml`, gebunden an die Tailscale-IP jedes Nodes. Die HelmChartConfig synct die ArgoCD-App `traefik-config`. Jede Änderung rollt den Traefik-DaemonSet neu aus (Node für Node, kurze Unterbrechung pro Node).
 - `IngressRouteTCP` `forgejo-ssh` im Chart (`templates/ssh-ingressroute.yaml`) auf den Service `forgejo`, Port 22 (Pod: 2222).
 - Eigenen SSH-Key in Forgejo unter Einstellungen -> SSH-Schlüssel hinterlegen.
 

@@ -1,9 +1,12 @@
 ---
 # Traefik HelmChartConfig for k3s
-# - hostPort 80/443
+# - hostNetwork, bound to the Tailscale IP (80/443/2223)
 # - HTTP -> HTTPS redirect
-# - TLS cert assignment is handled separately by traefik-tlsstore.yaml
-#   (TLSStore CRD, secret copied to kube-system by bootstrap-certmanager.sh)
+# - TLS cert assignment is handled separately by tlsstore.yaml
+#   (TLSStore CRD, secret copied to kube-system by the cert-sync CronJob)
+# Synced by the ArgoCD app traefik-config (context-hub#78). Any change to
+# valuesContent makes k3s redeploy Traefik: the DaemonSet rolls node by
+# node, with a short ingress outage per node.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
