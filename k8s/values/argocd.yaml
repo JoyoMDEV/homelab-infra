@@ -39,6 +39,14 @@ configs:
   params:
     server.insecure: true
 
+  # argocd-secret is not rendered by the chart: ArgoCD manages itself
+  # (k8s/argocd/applications/argocd.yaml), and a chart-owned argocd-secret
+  # lets a sync strip keys that were added outside the chart. ArgoCD fills in
+  # server.secretkey and the admin password itself; bootstrap-argocd.sh creates
+  # the empty secret on a new cluster. OIDC values: argocd-oidc-secret.
+  secret:
+    createSecret: false
+
   cm:
     users.anonymous.enabled: "false"
     timeout.reconciliation: 180s
@@ -48,11 +56,11 @@ configs:
       name: Keycloak
       issuer: https://auth.homelab.local/realms/homelab
       clientID: argocd
-      clientSecret: $oidc.keycloak.clientSecret
-      # rootCA is stored in argocd-secret (not in Git) and injected here.
-      # To set it: kubectl patch secret argocd-secret -n argocd --type merge \
-      #   -p '{"stringData":{"oidc.keycloak.rootCA":"<CA_CERT>"}}'
-      rootCA: $oidc.keycloak.rootCA
+      # Both come from the ExternalSecret argocd-oidc-secret (Vault
+      # homelab/argocd/argocd-oidc-secret), see
+      # k8s/security/external-secrets/argocd/argocd-oidc-secret.yaml.
+      clientSecret: $argocd-oidc-secret:clientSecret
+      rootCA: $argocd-oidc-secret:rootCA
       requestedScopes:
         - openid
         - profile
