@@ -18,6 +18,10 @@ spec:
           # matches this cluster's scale, avoids Garage's multi-node gossip
           # complexity entirely. Officially supported since Garage v2.3.
           singleNode: true
+          # The GarageNode CRD comes from k8s/infrastructure/garage-node-crd.yaml
+          # (context-hub#80); without kubernetesSkipCrd Garage would try to
+          # apply its own copy.
+          kubernetesSkipCrd: true
 
         deployment:
           replicaCount: 1
