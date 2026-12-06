@@ -94,7 +94,7 @@
       "automerge": true
     },
     {
-      "description": "Never automerge core infrastructure and data stores, even for patches",
+      "description": "Never automerge core infrastructure and data stores, even for patches. argo-cd: a broken self-update cannot be healed by ArgoCD itself",
       "matchPackageNames": [
         "cilium",
         "k3s-io/k3s",
@@ -106,7 +106,10 @@
         "/^ghcr\\.io/cloudnative-pg//",
         "redis",
         "/^(docker\\.io/)?bitnami/redis$/",
-        "mongo"
+        "mongo",
+        "argo-cd",
+        "cert-manager",
+        "plugin-barman-cloud"
       ],
       "automerge": false
     },
