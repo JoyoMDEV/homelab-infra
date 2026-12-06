@@ -86,6 +86,23 @@
   # On a first run in --check the unit file does not exist yet.
   ignore_errors: "{{ ansible_check_mode }}"
 
+- name: Install tailscale-pod-rule unit
+  ansible.builtin.template:
+    src: tailscale-pod-rule.service.j2
+    dest: /etc/systemd/system/tailscale-pod-rule.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart tailscale-pod-rule
+
+- name: Enable and start tailscale-pod-rule
+  ansible.builtin.systemd:
+    name: tailscale-pod-rule
+    state: started
+    enabled: true
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
 # The first attempt (2026-11-30) was a ufw deny-out rule. It never matched
 # because ufw accepts ESTABLISHED traffic first, so remove it again.
 - name: Remove ineffective ufw rule for the pod CIDR

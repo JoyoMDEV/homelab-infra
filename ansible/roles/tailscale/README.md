@@ -11,6 +11,7 @@ Installs and authenticates Tailscale on each host to form the Tailscale mesh VPN
 - On workers: accepts Tailscale DNS
 - Opens the `tailscale0` interface in UFW
 - Installs `tailscale-no-podcidr.service`, which drops Tailscale traffic to the k3s pod CIDR in the iptables `raw` table. Without it Tailscale picks another node's `cilium_host` address as a direct path, which loops back through Tailscale and causes ~6 s outages every ~69 s. It sits in `raw` because ufw accepts ESTABLISHED traffic before any filter rule.
+- Installs `tailscale-pod-rule.service`, two `ip rule`s (priority 5200/5201) that send traffic from the pod CIDR and Cilium's VXLAN traffic (UDP 8473) to Tailscale's table 52. Cilium stores the endpoint identity in the packet mark; identities with `id % 256 == 8` collide with Tailscale's bypass mark `0x80000/0xff0000`, and without these rules those pods cannot reach other nodes (API server included) and pods on other nodes cannot reach them.
 - Registers the Tailscale IP for use by subsequent roles (k3s)
 
 ## Variables
@@ -21,6 +22,8 @@ Installs and authenticates Tailscale on each host to form the Tailscale mesh VPN
 | `tailscale_hostname_prefix` | `k3s` | Prefix for the Tailscale hostname |
 | `tailscale_blocked_pod_cidr` | `10.42.0.0/16` | k3s pod CIDR that Tailscale must not use as a peer endpoint |
 | `tailscale_port` | `41641` | Tailscale's UDP port |
+| `tailscale_pod_rule_priority` | `5200` | Priority of the pod CIDR → table 52 rule (tunnel-port rule: +1), below Tailscale's own rules |
+| `tailscale_cilium_tunnel_port` | `8473` | Cilium's VXLAN port (`tunnelPort` in `files/cilium-values.yaml`) |
 
 ## Vault variables required
 
