@@ -6,6 +6,9 @@ metadata:
   namespace: infrastructure
 spec:
   instances: 1
+  # Pinned (was only set by the CNPG webhook at creation and stayed on 18.1).
+  # A minor bump restarts the single instance; take a backup first.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
 
   postgresql:
     parameters:

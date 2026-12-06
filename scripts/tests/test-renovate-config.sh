@@ -62,6 +62,7 @@ EXPECTED=(
   "argocd|argo-cd|k8s/argocd/applications/argocd.yaml"
   "regex|cilium|ansible/playbooks/migrate-to-cilium.yml"
   "regex|k3s-io/k3s|ansible/inventory/group_vars/all/vars.yml"
+  "regex|ghcr.io/cloudnative-pg/postgresql|k8s/infrastructure/postgres-cluster.yaml"
 )
 
 python3 - "$OUT" "${EXPECTED[@]}" <<'PY'
