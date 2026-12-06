@@ -36,9 +36,11 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
-  # Manual sync for the adoption; automated (prune: false, selfHeal: true)
-  # follows in a second change once the first sync was clean.
+  # Adopted by manual syncs on 2026-12-06, automated since.
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
     syncOptions:
       # The Application/ApplicationSet CRDs are too large for client-side
       # apply. SSA also leaves fields owned by others alone (the OIDC client
