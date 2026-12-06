@@ -12,6 +12,8 @@
 # Richtung (Ingress/Egress) auswählt, gilt nur noch, was IRGENDEINE
 # passende Policy explizit erlaubt. Die leere "overleaf-default-deny" ist
 # ein Sicherheitsnetz für künftige, noch nicht einzeln benannte Pods.
+# Je eine leere Regel ({}), keine leere Liste: "ingress: []" lehnt Cilium
+# seit 1.17 als ungültig ab, die Policy greift dann gar nicht.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -19,8 +21,10 @@ metadata:
   namespace: overleaf
 spec:
   endpointSelector: {}
-  ingress: []
-  egress: []
+  ingress:
+    - {}
+  egress:
+    - {}
 
 ---
 # ── Overleaf: Egress eigene Mongo/Redis, DNS, UND Internet (bewusst
