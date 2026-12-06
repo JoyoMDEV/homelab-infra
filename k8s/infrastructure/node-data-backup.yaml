@@ -7,8 +7,8 @@
 # not support hostPath volumes. Moving them to local PVs is context-hub#69.
 #
 # Not here, on purpose: Postgres (CNPG base backups), Redis (cache), Forgejo
-# (forgejo-backup CronJob), Overleaf (not needed), Vault's audit.log (4 GB,
-# no rotation yet, context-hub#71).
+# (forgejo-backup CronJob), Overleaf (not needed), Vault's audit log
+# (audit.log and the rotated audit-archive/, context-hub#71).
 #
 #   1. sqlite3 .backup makes a consistent copy of the Vaultwarden DB while
 #      Vaultwarden keeps running (WAL mode: a plain file copy can be torn).
@@ -82,6 +82,7 @@ spec:
                   echo "==> restic backup"
                   restic backup --host minipc --tag node-data \
                     --exclude "$S/security_data-vault-0/audit.log" \
+                    --exclude "$S/security_data-vault-0/audit-archive" \
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/db.sqlite3*" \
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/icon_cache" \
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/tmp" \
