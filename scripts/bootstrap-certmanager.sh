@@ -28,7 +28,7 @@ CA_CERT_DIR="./certs"
 CA_KEY_FILE="${CA_CERT_DIR}/homelab-ca.key"
 CA_CERT_FILE="${CA_CERT_DIR}/homelab-ca.crt"
 # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
-CERT_MANAGER_VERSION="v1.17.0"
+CERT_MANAGER_VERSION="v1.21.3"
 
 echo "==> Checking dependencies..."
 for cmd in kubectl helm openssl; do
