@@ -59,6 +59,7 @@ EXPECTED=(
   "kubernetes|coredns/coredns|k8s/homelab-dns/deployment.yaml"
   "kubernetes|mongo|k8s/overleaf/mongo.yaml"
   "argocd|cert-manager|k8s/argocd/applications/cert-manager.yaml"
+  "argocd|argo-cd|k8s/argocd/applications/argocd.yaml"
   "regex|cilium|ansible/playbooks/migrate-to-cilium.yml"
   "regex|k3s-io/k3s|ansible/inventory/group_vars/all/vars.yml"
 )

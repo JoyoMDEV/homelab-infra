@@ -1,0 +1,46 @@
+# ArgoCD manages itself (context-hub#79, #77). Installed first by
+# scripts/bootstrap-argocd.sh with `helm upgrade --install` and the same
+# values file; this app adopts that release (same release name, chart and
+# values), so after the bootstrap the script is only needed for a new cluster.
+#
+# Safety:
+# - No resources finalizer: deleting this Application must never delete
+#   ArgoCD itself.
+# - prune: false. A chart or values change that drops an object leaves it in
+#   place instead of deleting part of the running ArgoCD; clean up by hand.
+# - If a bad sync breaks ArgoCD, it cannot fix itself. Recover with the
+#   bootstrap script's helm command (same chart version and values):
+#     helm upgrade --install argocd argo/argo-cd -n argocd \
+#       --version <targetRevision> --values k8s/values/argocd.yaml
+#
+# Upgrades: one chart minor at a time, read the argo-helm changelog and the
+# ArgoCD upgrade notes (https://argo-cd.readthedocs.io/en/stable/operator-manual/upgrading/overview/).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: "9.4.3"
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/k8s/values/argocd.yaml
+    - repoURL: https://github.com/JoyoMDEV/homelab-infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  # Manual sync for the adoption; automated (prune: false, selfHeal: true)
+  # follows in a second change once the first sync was clean.
+  syncPolicy:
+    syncOptions:
+      # The Application/ApplicationSet CRDs are too large for client-side
+      # apply. SSA also leaves fields owned by others alone (the OIDC client
+      # secret and CA patched into argocd-secret).
+      - ServerSideApply=true

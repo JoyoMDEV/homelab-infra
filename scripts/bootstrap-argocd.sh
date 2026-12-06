@@ -4,10 +4,8 @@ set -euo pipefail
 echo "==> Creating namespaces..."
 kubectl apply -f k8s/namespaces.yaml
 
-echo "==> Configuring Traefik (hostPort 80/443)..."
-kubectl apply -f k8s/traefik-config.yaml
-echo "    Waiting for Traefik to restart..."
-sleep 15
+# Traefik's HelmChartConfig and TLSStore (k8s/traefik/) are synced by the
+# ArgoCD app traefik-config once ArgoCD is up (context-hub#78).
 
 echo "==> Creating infrastructure secrets..."
 if ! kubectl get secret redis-secret -n infrastructure &>/dev/null; then
@@ -28,13 +26,22 @@ fi
 # Do not `helm install`/`helm upgrade` cnpg-operator by hand: it would bypass
 # the pinned version.
 
-echo "==> Installing ArgoCD via Helm..."
+# Same chart version and values as the ArgoCD app that takes over afterwards
+# (k8s/argocd/applications/argocd.yaml, context-hub#79). Only for a new
+# cluster or to recover a broken ArgoCD; on a running cluster ArgoCD
+# upgrades itself.
+ARGOCD_CHART_VERSION=$(awk '/chart: argo-cd/{f=1} f && /targetRevision:/{gsub(/"/, "", $2); print $2; exit}' \
+  k8s/argocd/applications/argocd.yaml)
+: "${ARGOCD_CHART_VERSION:?could not read the argo-cd chart version from k8s/argocd/applications/argocd.yaml}"
+
+echo "==> Installing ArgoCD ${ARGOCD_CHART_VERSION} via Helm..."
 helm repo add argo https://argoproj.github.io/argo-helm 2>/dev/null || true
 helm repo update
 
 helm upgrade --install argocd argo/argo-cd \
   --namespace argocd \
   --create-namespace \
+  --version "${ARGOCD_CHART_VERSION}" \
   --values k8s/values/argocd.yaml \
   --wait
 
