@@ -11,6 +11,9 @@
 #     --reuse-values --set k8sServiceHost=<neue Server-IP>
 # Sonst erreichen Cilium-Agent und -Operator die API nicht mehr und der
 # Datapath friert ein (2026-11-27: "connection refused" auf 10.43.0.1:443).
+# Version, mit der Cilium hier erstmals installiert wurde. Hält Defaults,
+# die sich seitdem geändert haben, beim Upgrade stabil (Cilium-Upgrade-Guide).
+upgradeCompatibility: "1.16"
 tunnelProtocol: vxlan
 tunnelPort: 8473  # Flannel belegt während der Migration noch Port 8472 (VXLAN-
                   # Default) auf jedem Node - ohne diesen Wert kollidiert Cilium's
@@ -20,8 +23,9 @@ tunnelPort: 8473  # Flannel belegt während der Migration noch Port 8472 (VXLAN-
                   # "migriert" ist. Nach Phase 4 (Flannel entfernt) könnte man
                   # theoretisch auf 8472 zurückwechseln, ist aber nicht nötig.
 devices: tailscale0
-hostPort:
-  enabled: true
+# Kein hostPort: Cilium kann es ohne kubeProxyReplacement nicht (war schon
+# in 1.16 trotz enabled: true "HostPort: Disabled", ab 1.19 ist die Option
+# entfernt). Traefik läuft mit hostNetwork und braucht es nicht.
 ipam:
   mode: kubernetes
 kubeProxyReplacement: false
@@ -39,5 +43,5 @@ hubble:
     static:
       enabled: true
       filePath: /var/run/cilium/hubble/events.log
-    fileMaxSizeMb: 20
-    fileMaxBackups: 10
+      fileMaxSizeMb: 20
+      fileMaxBackups: 10
