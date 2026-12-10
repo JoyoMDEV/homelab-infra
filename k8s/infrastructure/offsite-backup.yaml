@@ -50,7 +50,7 @@ spec:
             kubernetes.io/hostname: k3s-worker-minipc
           initContainers:
             - name: mirror-garage
-              image: rclone/rclone:1.76.0
+              image: rclone/rclone:1.76.1
               command:
                 - sh
                 - -c
