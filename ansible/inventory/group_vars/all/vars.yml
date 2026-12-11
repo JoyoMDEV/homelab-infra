@@ -8,7 +8,7 @@ ssh_port: 22
 # node (the roles skip nodes that already have k3s); upgrading existing nodes
 # is done by hand, node by node. Renovate opens a PR as a reminder.
 # renovate: datasource=github-releases depName=k3s-io/k3s versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\+k3s(?<build>\d+)$
-k3s_version: "v1.36.2+k3s1"
+k3s_version: "v1.37.3+k3s1"
 k3s_disable:
   - servicelb
 
