@@ -36,7 +36,7 @@ migrations:
 runner:
   enabled: true
   image: code.forgejo.org/forgejo/runner:13.3.0
-  dindImage: docker:29.10.1-dind
+  dindImage: docker:29.10.2-dind
   # amd64 node: CI images (node, pulumi) and plenty of RAM.
   nodeName: k3s-worker-minipc
   # Pod network MTU (Cilium over Tailscale). Docker-in-Docker defaults to
