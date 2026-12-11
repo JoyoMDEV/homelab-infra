@@ -44,7 +44,7 @@ spec:
             kubernetes.io/hostname: k3s-worker-minipc
           initContainers:
             - name: vaultwarden-db
-              image: keinos/sqlite3:3.53.4
+              image: keinos/sqlite3:3.54.1
               # The DB files belong to root, and SQLite needs write access to
               # the -shm file even to read a WAL database.
               securityContext:
