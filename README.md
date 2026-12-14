@@ -63,11 +63,10 @@ homelab-infra/
 │   │       └── vault.yml        #   Encrypted secrets (ansible-vault)
 │   ├── roles/
 │   │   ├── common/              #   Base packages, bootstrap-open SSH/6443, CA trust
-│   │   ├── hardening/           #   Separate, manual: locks SSH/k3s-API to tailscale0
 │   │   ├── tailscale/           #   Tailscale mesh VPN
 │   │   ├── k3s_server/          #   k3s control plane
 │   │   ├── k3s_agent/           #   k3s worker nodes
-│   ├── site.yml / cluster.yml / harden_ssh.yml / migrate-to-cilium.yml
+│   ├── site.yml / cluster.yml / migrate-to-cilium.yml
 │
 ├── k8s/                         # Kubernetes manifests
 │   ├── namespaces.yaml
@@ -276,7 +275,6 @@ scaffolds both.
 | `make ansible-run` | Run full site playbook |
 | `make ansible-check` | Dry-run site playbook |
 | `make ansible-cluster` | Run k3s cluster playbook only |
-| `make harden-ssh` | Lock SSH/k3s-API to tailscale0 (manual, post-bootstrap - read `ansible/roles/hardening/README.md` first) |
 | `make migrate-cilium-workers` / `migrate-cilium-workers-clean` / `migrate-cilium-server` | Flannel → Cilium migration phases (see `docs/cilium-migration.md`) |
 | `make vault-edit` / `vault-view` | Edit/view Ansible Vault secrets |
 | `make bootstrap` | Bootstrap k8s services (CNPG, Redis, ArgoCD) |
@@ -339,7 +337,7 @@ exposed to the internet (the public Traefik instance + Authelia were removed in 
 
 - [x] Devcontainer + linting + pre-commit
 - [x] Terraform: Hetzner CX53 + private network + firewall (deleted 2026-11-27, cluster fully on-prem)
-- [x] Ansible: common, hardening, tailscale, k3s_server, k3s_agent
+- [x] Ansible: common, tailscale, k3s_server, k3s_agent
 - [x] Wildcard DNS for *.homelab.local over Tailscale (Samba AD DC until 2026-11, now CoreDNS `homelab-dns`)
 - [x] k3s cluster over Tailscale, migrated Flannel → Cilium
 - [x] Traefik ingress (hostNetwork, 80/443) + HTTP→HTTPS redirect

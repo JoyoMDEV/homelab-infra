@@ -57,6 +57,7 @@
   notify: Restart sshd
 
 - name: Configure UFW defaults
+  tags: [firewall]
   ansible.builtin.template:
     src: ufw-defaults.j2
     dest: /etc/default/ufw
@@ -64,28 +65,71 @@
     group: root
     mode: "0644"
 
-- name: Allow SSH through UFW
+# SSH and the k3s API are reachable over Tailscale only (ADR-0002,
+# homelab/context-hub#83). Until 2026-12 this role opened 22/6443/80/443 to
+# everyone (LAN and IPv6) on every run and undid the separate hardening
+# playbook. For the very first run on a new host, before Tailscale is up,
+# pass -e common_bootstrap_open_ports=true and run the role again afterwards.
+- name: Make sure Tailscale is up before closing the LAN ports
+  tags: [firewall]
+  ansible.builtin.command: tailscale ip -4
+  register: common_tailscale_ip
+  changed_when: false
+  failed_when: false
+  check_mode: false   # read-only, must also run in --check
+  when: not common_bootstrap_open_ports
+
+- name: Refuse to lock ourselves out
+  tags: [firewall]
+  ansible.builtin.assert:
+    that: common_tailscale_ip.rc == 0 and common_tailscale_ip.stdout != ""
+    fail_msg: >-
+      Tailscale is not up on this host. Closing 22/6443 to the LAN would lock
+      you out. Run with -e common_bootstrap_open_ports=true first, set up
+      Tailscale, then run again without it.
+  when: not common_bootstrap_open_ports
+
+- name: Allow SSH and the k3s API on tailscale0
+  tags: [firewall]
   community.general.ufw:
     rule: allow
-    port: "22"
+    interface: tailscale0
+    direction: in
+    port: "{{ item.port }}"
     proto: tcp
+    comment: "{{ item.comment }}"
+  loop:
+    - {port: "22", comment: "SSH (Tailscale only)"}
+    - {port: "6443", comment: "k3s API (Tailscale only)"}
 
-- name: Allow k3s API through UFW
-  community.general.ufw:
-    rule: allow
-    port: "6443"
-    proto: tcp
-
-- name: Allow HTTP/HTTPS through UFW
+- name: SSH and the k3s API from anywhere (bootstrap only)
+  tags: [firewall]
   community.general.ufw:
     rule: allow
     port: "{{ item }}"
     proto: tcp
+    delete: "{{ not common_bootstrap_open_ports }}"
+  loop:
+    - "22"
+    - "6443"
+
+# Traefik binds 80/443 to the Tailscale IP, so these rules never let anything
+# in, but a hostPort change would have exposed it silently. 25565 is a
+# leftover Minecraft rule that nothing listens on.
+- name: Remove rules that opened other ports to anyone
+  tags: [firewall]
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    delete: true
   loop:
     - "80"
     - "443"
+    - "25565"
 
 - name: Remove the old GitLab SSH rule (port 2222, GitLab is gone)
+  tags: [firewall]
   community.general.ufw:
     rule: allow
     interface: tailscale0
@@ -95,6 +139,7 @@
     delete: true
 
 - name: Allow Forgejo SSH via Tailscale only (port 2223)
+  tags: [firewall]
   community.general.ufw:
     rule: allow
     interface: tailscale0
@@ -104,6 +149,7 @@
     comment: "Forgejo SSH (Tailscale only)"
 
 - name: Enable UFW
+  tags: [firewall]
   community.general.ufw:
     state: enabled
     default: deny
