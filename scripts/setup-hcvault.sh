@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # =============================================================================
-#  setup-vault.sh
+#  setup-hcvault.sh
 #  Initialisiert HashiCorp Vault und konfiguriert alle Auth Methods.
 #
 #  ABLAUF:
@@ -26,8 +26,8 @@ set -euo pipefail
 #  ausgeführt werden um Auth Methods zu aktualisieren.
 #
 #  USAGE:
-#    ./scripts/setup-vault.sh
-#    ./scripts/setup-vault.sh --skip-init   # Nur Auth Methods konfigurieren
+#    ./scripts/setup-hcvault.sh
+#    ./scripts/setup-hcvault.sh --skip-init   # Nur Auth Methods konfigurieren
 # =============================================================================
 
 NAMESPACE="security"

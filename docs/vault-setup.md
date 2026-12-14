@@ -194,7 +194,7 @@ vault_vault_unseal_keys:
 kubectl exec -n security vault-0 -- vault status
 
 # Falls sealed: 3 von 5 Keys eingeben
-./scripts/setup-vault.sh --skip-init
+./scripts/setup-hcvault.sh --skip-init
 ```
 
 ---
@@ -400,7 +400,7 @@ Häufige Ursachen: homelab-ca Secret fehlt, PVC nicht gebunden.
 Vault muss nach jedem Neustart manuell unsealt werden (Standardverhalten bei file storage):
 
 ```bash
-./scripts/setup-vault.sh --skip-init
+./scripts/setup-hcvault.sh --skip-init
 ```
 
 **Auto-Unseal (optional):** Vault unterstützt Auto-Unseal via Transit Secret Engine (Vault selbst), AWS KMS, Azure Key Vault etc. Für Homelab unnötig komplex – manuelles Unsealen reicht.
@@ -413,7 +413,7 @@ kubectl describe clustersecretstore vault
 
 Typische Ursachen:
 - Vault Pod sealed → unsealen
-- Kubernetes Auth Role `external-secrets` nicht angelegt → `setup-vault.sh --skip-init`
+- Kubernetes Auth Role `external-secrets` nicht angelegt → `setup-hcvault.sh --skip-init`
 - ESO ServiceAccount Name falsch
 
 ### ExternalSecret synct nicht
@@ -430,7 +430,7 @@ kubectl logs -n external-secrets \
 
 ### OIDC Login: "invalid client"
 
-Keycloak Client Secret prüfen – wurde beim `setup-vault.sh` korrekt eingegeben?
+Keycloak Client Secret prüfen – wurde beim `setup-hcvault.sh` korrekt eingegeben?
 
 ```bash
 kubectl exec -n security vault-0 -- \
