@@ -115,8 +115,16 @@ spec:
                   # The job ran, so the API server and a node are alive.
                   report heartbeat ok "checker ran on $(hostname)"
 
-                  notready=$(kubectl get nodes -o json | jq -r '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status != "True")) | .metadata.name] | join(" ")')
-                  if [ -z "$notready" ]; then report nodes ok "all nodes Ready"; else report nodes fail "not Ready: $notready"; fi
+                  # Nodes in HC_IGNORE_NODES (space separated) are known to be down and skipped.
+                  notready=$(kubectl get nodes -o json | jq -r --arg ign "${HC_IGNORE_NODES:-}" '
+                    ($ign | split(" ")) as $i
+                    | [.items[]
+                       | select(any(.status.conditions[]; .type == "Ready" and .status != "True"))
+                       | .metadata.name
+                       | select(. as $n | $i | index($n) | not)]
+                    | join(" ")')
+                  ignored=""; [ -n "${HC_IGNORE_NODES:-}" ] && ignored=" (ignored: $HC_IGNORE_NODES)"
+                  if [ -z "$notready" ]; then report nodes ok "all nodes Ready$ignored"; else report nodes fail "not Ready: $notready"; fi
 
                   cronjob backup node-data-backup backup-node-data
                   cronjob backup offsite-backup backup-offsite
@@ -162,6 +170,10 @@ spec:
               env:
                 - name: HOME
                   value: /tmp
+                # Temporary: the Pi is down until it is rebuilt (homelab/context-hub#97,
+                # #98). Remove it from this list once the node is back.
+                - name: HC_IGNORE_NODES
+                  value: "k3s-worker-pi"
                 - name: HC_PING_KEY
                   valueFrom:
                     secretKeyRef:
