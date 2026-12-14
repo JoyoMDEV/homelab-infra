@@ -5,9 +5,9 @@
 # broken network or a job that never starts is noticed as well.
 #
 # Outbound HTTPS only, nothing is exposed (ADR-0002). The ping key comes
-# from Vault (k8s/security/external-secrets/infrastructure/healthchecks-secret.yaml).
-# Checks are created on first ping (?create=1); set their period to 15 min
-# and grace to 30 min in the healthchecks.io UI.
+# from Vault (scripts/setup-healthchecks.sh). Checks are created on first
+# ping (?create=1) with period 1 day. Set the heartbeat check to period 15 min,
+# grace 30 min; the others fail explicitly via /fail.
 #
 # Why: from 2026-12-08 to 2026-12-14 every backup failed and WAL archiving
 # stopped, and nobody noticed (context-hub#96).
