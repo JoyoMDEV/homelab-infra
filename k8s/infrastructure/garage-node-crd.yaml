@@ -15,7 +15,6 @@ spec:
     kind: GarageNode
     plural: garagenodes
     singular: garagenode
-    shortNames: []
   scope: Namespaced
   versions:
     - name: v1
