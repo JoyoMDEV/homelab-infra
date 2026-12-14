@@ -2,7 +2,7 @@
 
 Dieses Dokument beschreibt die Backup-Strategie für das Homelab-Setup bestehend aus einem k3s-Cluster mit CloudNativePG, Forgejo, Keycloak und Nextcloud.
 
-**Infrastruktur:** Ziel sind nur noch die zwei Home-Nodes, der Hetzner-Server wurde am 2026-11-27 abgebaut (nur die ungenutzte Storage Box ist geblieben).
+**Infrastruktur:** Ziel sind nur noch die zwei Home-Nodes, der Hetzner-Server wurde am 2026-11-27 abgebaut. Geblieben ist die Hetzner Storage Box: Sie hält die **einzige Offsite-Kopie** (siehe "Offsite") und darf nicht entfernt werden.
 
 - `k3s-worker-minipc`: Live-Daten auf der SSD (PVCs, Postgres).
 - `k3s-worker-pi`: Garage auf der 1-TB-USB-HDD des Raspberry Pi, Ziel für alle Backups (Velero, CNPG, Forgejo-Dumps).
@@ -122,10 +122,9 @@ kubectl describe backup.velero.io <name> -n backup
 
 ---
 
-### Ebene 3 – Nextcloud Nutzerdaten ❌ Kein Backup
+### Ebene 3 – Nextcloud Nutzerdaten ✅
 
-**Aktuell:** Keine. Der frühere Storage-Box-Mount und dessen ZFS-Snapshots entfallen, die Dateien liegen nur auf dem PVC.
-**Geplant:** Restic CronJob für Nextcloud-Dateien auf Backblaze B2 (Issue #5)
+Seit 2026-12-01 im CronJob `node-data-backup` (restic nach Garage `node-backups`, täglich 03:30) und damit auch in der nächtlichen Offsite-Kopie auf der Storage Box.
 
 ---
 
@@ -158,18 +157,29 @@ make vault-edit
 
 ---
 
-## Bekannte Lücken (Stand 2026-12-03)
+## Bekannte Lücken (Stand 2026-12-14)
 
 - **Offsite erst seit 2026-11 wieder.** Vorher gab es seit dem 2026-10-18 keine Kopie außerhalb des Hauses (der alte Restic-Job scheiterte am nicht eingetragenen SSH-Key). Der Restore aus der Storage Box ist im Runbook beschrieben und sollte regelmäßig geprobt werden.
 - **Velero sichert keine Volume-Inhalte.** Es läuft ohne node-agent, und die Daten-PVs auf dem minipc sind `hostPath`-PVs, die Velero nicht per Dateisicherung kann. Die Lücke schließt seit 2026-12-01 der CronJob `node-data-backup` (Runbook context-hub `homelab-infra/runbooks/node-data-backup.md`); Umstellung auf `local`-PVs + Velero: context-hub#69. Overleaf wird bewusst nicht gesichert.
 - MinIO ist entfernt, die alten Backups dort sind weg. CNPG hat in Garage eine neue Backup-Linie begonnen (erstes Base-Backup am 2026-10-20).
-- Die Storage Box wird nicht mehr genutzt (der Nextcloud-Mount ist entfernt). Die Terraform-Ressource `hcloud_storage_box.main` existiert noch und kann entfernt werden.
+- Die Storage Box (`hcloud_storage_box.main`, `prevent_destroy`) ist das Ziel der Offsite-Kopie. **Nicht entfernen.** Der frühere Nextcloud-Mount darauf ist weg, die Box selbst wird jede Nacht beschrieben.
+
+## Notfall-Zugänge
+
+Was bei einem Totalverlust des Homelabs nötig ist, liegt seit 2026-12-14 zusätzlich in einer **separaten KeePassXC-Datenbank außerhalb des Homelabs** (lokal auf Johannes' Mac, getrennt von Vaultwarden; context-hub#85):
+
+- restic-Passwörter (node-data und offsite)
+- Storage-Box-Login
+- `ansible/.vault_password`
+- Vault-Unseal-Keys und Root-Token
+
+Das Master-Passwort dieser Datenbank liegt nicht in Vaultwarden. Hier steht bewusst nur der Ort, keine Inhalte.
 
 ---
 
 ## Monitoring
 
-Seit dem Entfernen des Monitoring-Stacks gibt es **keine automatischen Alerts** für fehlgeschlagene Backups – Status regelmäßig manuell prüfen:
+Seit 2026-12-14 meldet der CronJob `homelab-healthcheck` alle 15 Minuten an healthchecks.io, ob die Backups (node-data, offsite, Forgejo, Velero, CNPG-Basisbackup und WAL) aktuell sind. Bei einem Fehler kommt eine Mail (context-hub ADR-0006, Runbook `homelab-infra/runbooks/healthchecks-alerts.md`). Von Hand prüfen:
 
 ```bash
 # Backup Status prüfen
@@ -213,7 +223,7 @@ CronJob `backup/offsite-backup` (`k8s/infrastructure/offsite-backup.yaml`), täg
 1. `rclone sync` spiegelt `velero-backups`, `cnpg-backups`, `forgejo-backups`, `archive`, `tofu-state` und `node-backups` mit einem reinen Lese-Key als Dateien in das Staging-Volume `offsite-staging` (minipc-SSD).
 2. `restic backup` sichert das Staging-Volume nach `sftp:<storage-box>:restic-homelab` (Port 23). Clientseitig verschlüsselt, dedupliziert, Aufbewahrung 7 täglich / 4 wöchentlich / 6 monatlich, danach `restic check`.
 
-Zugangsdaten: Vault `homelab/backup/offsite-backup-secret`, angelegt von `scripts/setup-offsite-backup.sh`. **Das Restic-Passwort muss zusätzlich außerhalb des Clusters liegen** (Passwortmanager), sonst ist das Backup bei Totalverlust wertlos.
+Zugangsdaten: Vault `homelab/backup/offsite-backup-secret`, angelegt von `scripts/setup-offsite-backup.sh`. **Das Restic-Passwort muss zusätzlich außerhalb des Clusters liegen**, sonst ist das Backup bei Totalverlust wertlos. Es liegt in der Notfall-Datenbank, siehe "Notfall-Zugänge".
 
 Testlauf: `kubectl -n backup create job --from=cronjob/offsite-backup offsite-backup-test`
 
