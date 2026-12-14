@@ -85,12 +85,11 @@ spec:
                   set -u
                   HC="https://hc-ping.com/${HC_PING_KEY}"
                   MAX_AGE=$((26 * 3600))   # daily jobs, with some slack
-                  rc=0
 
                   # report <slug> <ok|fail> <message>
                   report() {
                     url="$HC/$1"
-                    [ "$2" = ok ] || { url="$url/fail"; rc=1; }
+                    [ "$2" = ok ] || url="$url/fail"
                     echo "$1: $2 - $3"
                     curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$3" "$url?create=1" \
                       || echo "  (ping for $1 failed)"
@@ -166,7 +165,11 @@ spec:
                     | join(" ")')
                   if [ -z "$bad" ]; then report argocd ok "all apps fine"; else report argocd fail "$bad"; fi
 
-                  exit $rc
+                  # Always exit 0: failures are already reported to healthchecks.io. A
+                  # failing job would turn the infrastructure app Degraded, which the
+                  # argocd check then reports again, and that keeps the job failing
+                  # (homelab/context-hub#101).
+                  exit 0
               env:
                 - name: HOME
                   value: /tmp
