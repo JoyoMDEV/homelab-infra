@@ -1,0 +1,179 @@
+# Dead man's switch for the homelab (context-hub#84). Every 15 minutes this
+# job checks the cluster state and reports each check to healthchecks.io
+# (hc-ping.com/<ping-key>/<slug>, success or /fail). healthchecks.io sends an
+# email when a check fails or its ping stops arriving, so a dead minipc, a
+# broken network or a job that never starts is noticed as well.
+#
+# Outbound HTTPS only, nothing is exposed (ADR-0002). The ping key comes
+# from Vault (scripts/setup-healthchecks.sh). Checks are created on first
+# ping (?create=1) with period 1 day. Set the heartbeat check to period 15 min,
+# grace 30 min; the others fail explicitly via /fail.
+#
+# Why: from 2026-12-08 to 2026-12-14 every backup failed and WAL archiving
+# stopped, and nobody noticed (context-hub#96).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: homelab-healthcheck
+  namespace: infrastructure
+---
+# Read-only, no secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homelab-healthcheck
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list"]
+  - apiGroups: ["velero.io"]
+    resources: ["backups"]
+    verbs: ["get", "list"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters", "backups"]
+    verbs: ["get", "list"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-healthcheck
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homelab-healthcheck
+subjects:
+  - kind: ServiceAccount
+    name: homelab-healthcheck
+    namespace: infrastructure
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: homelab-healthcheck
+  namespace: infrastructure
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: homelab-healthcheck
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              image: alpine/k8s:1.36.8
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  HC="https://hc-ping.com/${HC_PING_KEY}"
+                  MAX_AGE=$((26 * 3600))   # daily jobs, with some slack
+                  rc=0
+
+                  # report <slug> <ok|fail> <message>
+                  report() {
+                    url="$HC/$1"
+                    [ "$2" = ok ] || { url="$url/fail"; rc=1; }
+                    echo "$1: $2 - $3"
+                    curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$3" "$url?create=1" \
+                      || echo "  (ping for $1 failed)"
+                  }
+
+                  # age in seconds of an ISO timestamp, empty input -> empty
+                  age() { [ -n "$1" ] && jq -nr --arg t "$1" '(now - ($t | fromdateiso8601)) | floor'; }
+
+                  # report_age <slug> <timestamp> <what>
+                  report_age() {
+                    a=$(age "$2")
+                    if [ -z "$a" ]; then report "$1" fail "$3: no successful run recorded"
+                    elif [ "$a" -gt "$MAX_AGE" ]; then report "$1" fail "$3: last success $2 ($((a / 3600)) h ago)"
+                    else report "$1" ok "$3: last success $2"
+                    fi
+                  }
+
+                  cronjob() {
+                    report_age "$3" "$(kubectl -n "$1" get cronjob "$2" -o jsonpath='{.status.lastSuccessfulTime}')" "cronjob $1/$2"
+                  }
+
+                  # The job ran, so the API server and a node are alive.
+                  report heartbeat ok "checker ran on $(hostname)"
+
+                  notready=$(kubectl get nodes -o json | jq -r '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status != "True")) | .metadata.name] | join(" ")')
+                  if [ -z "$notready" ]; then report nodes ok "all nodes Ready"; else report nodes fail "not Ready: $notready"; fi
+
+                  cronjob backup node-data-backup backup-node-data
+                  cronjob backup offsite-backup backup-offsite
+                  cronjob forgejo forgejo-backup backup-forgejo
+                  cronjob automation renovate renovate
+                  cronjob kube-system cert-sync cert-sync
+
+                  # Velero: newest backup must be Completed and recent.
+                  v=$(kubectl -n backup get backups.velero.io -o json \
+                    | jq -r '[.items[]] | sort_by(.metadata.creationTimestamp) | last // empty | "\(.status.phase // "none") \(.status.completionTimestamp // "")"')
+                  set -- $v
+                  if [ "${1:-none}" != Completed ]; then report backup-velero fail "newest Velero backup: ${1:-none}"
+                  else report_age backup-velero "${2:-}" "velero"; fi
+
+                  # Postgres: WAL archiving now, and a recent base backup.
+                  arch=$(kubectl -n infrastructure get cluster homelab-pg -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}')
+                  if [ "$arch" = True ]; then report postgres-wal ok "ContinuousArchiving=True"
+                  else report postgres-wal fail "ContinuousArchiving=${arch:-unknown}"; fi
+                  last=$(kubectl -n infrastructure get backups.postgresql.cnpg.io -o json \
+                    | jq -r '[.items[] | select(.spec.cluster.name == "homelab-pg" and .status.phase == "completed") | .status.stoppedAt] | sort | last // empty')
+                  report_age backup-postgres "$last" "homelab-pg base backup"
+
+                  # Vault: 200 = unsealed and active, 503 = sealed.
+                  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://vault.security.svc.cluster.local:8200/v1/sys/health)
+                  case "$code" in
+                    200) report vault ok "unsealed" ;;
+                    503) report vault fail "SEALED, unseal by hand" ;;
+                    *) report vault fail "sys/health returned $code" ;;
+                  esac
+
+                  # ArgoCD: Degraded/Missing apps or a failed sync. Progressing
+                  # and short OutOfSync phases during a deploy are not errors.
+                  bad=$(kubectl -n argocd get applications -o json | jq -r '
+                    [.items[]
+                     | select(.status.health.status == "Degraded"
+                              or .status.health.status == "Missing"
+                              or ((.status.operationState.phase // "") | test("Failed|Error")))
+                     | "\(.metadata.name)=\(.status.health.status)/\(.status.operationState.phase // "-")"]
+                    | join(" ")')
+                  if [ -z "$bad" ]; then report argocd ok "all apps fine"; else report argocd fail "$bad"; fi
+
+                  exit $rc
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: HC_PING_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: healthchecks-secret
+                      key: ping-key
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
