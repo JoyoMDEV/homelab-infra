@@ -11,7 +11,7 @@ Installs and authenticates Tailscale on each host to form the Tailscale mesh VPN
 - On workers: accepts Tailscale DNS
 - Opens the `tailscale0` interface in UFW
 - Installs `tailscale-no-podcidr.service`, which drops Tailscale traffic to the k3s pod CIDR in the iptables `raw` table. Without it Tailscale picks another node's `cilium_host` address as a direct path, which loops back through Tailscale and causes ~6 s outages every ~69 s. It sits in `raw` because ufw accepts ESTABLISHED traffic before any filter rule.
-- Installs `tailscale-pod-rule.service`, two `ip rule`s (priority 5200/5201) that send traffic from the pod CIDR and Cilium's VXLAN traffic (UDP 8473) to Tailscale's table 52. Cilium stores the endpoint identity in the packet mark; identities with `id % 256 == 8` collide with Tailscale's bypass mark `0x80000/0xff0000`, and without these rules those pods cannot reach other nodes (API server included) and pods on other nodes cannot reach them.
+- Installs `tailscale-pod-rule.service`, two `ip rule`s (priority 5200/5201) that send traffic from the pod CIDR and Cilium's VXLAN traffic (UDP 8473) to Tailscale's table 52. Cilium stores the endpoint identity in the packet mark; identities with `id % 256 == 8` collide with Tailscale's bypass mark `0x80000/0xff0000`, and without these rules those pods cannot reach other nodes (API server included) and pods on other nodes cannot reach them. A networkd drop-in (`ManageForeignRoutingPolicyRules=no`) stops systemd-networkd from deleting these rules when it restarts.
 - Registers the Tailscale IP for use by subsequent roles (k3s)
 
 ## Variables
