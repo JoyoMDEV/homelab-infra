@@ -9,7 +9,7 @@ Base hardening and configuration applied to every host in the inventory.
 - Sets the timezone to `Europe/Berlin`
 - Sets the hostname from `inventory_hostname`
 - Hardens SSH (key-only auth, no root password login, max 3 auth tries)
-- Configures UFW firewall (default deny incoming, allow SSH/6443/80/443)
+- Configures UFW firewall (default deny incoming). SSH (22) and the k3s API (6443) are allowed on `tailscale0` only; rules that opened 22/6443/80/443/25565 to everyone are removed. It refuses to run if Tailscale is not up, unless `common_bootstrap_open_ports=true` (first run on a new host only). Only the firewall part: `--tags firewall`
 - Allows Forgejo SSH on port 2223 via Tailscale interface only (and removes the old GitLab 2222 rule)
 - Enables unattended-upgrades for automatic security patches
 - Reboots the host if a kernel update requires it
@@ -20,6 +20,7 @@ Base hardening and configuration applied to every host in the inventory.
 |----------|---------|-------------|
 | `timezone` | `Europe/Berlin` | System timezone |
 | `ssh_port` | `22` | SSH port |
+| `common_bootstrap_open_ports` | `false` | First run on a new host only: keep 22/6443 open to everyone until Tailscale is up |
 
 ## Dependencies
 

@@ -8,7 +8,7 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 ## Repo layout
 
 - `terraform/` — only the Hetzner Storage Box (currently unused, kept for a possible offsite backup). State is local and gitignored.
-- `ansible/` — server configuration (`roles/`: `common`, `hardening`, `k3s_server`, `k3s_agent`, `tailscale`).
+- `ansible/` — server configuration (`roles/`: `common`, `k3s_server`, `k3s_agent`, `tailscale`).
 - `k8s/argocd/applications/` — one ArgoCD `Application` per deployed service. `k8s/argocd/root.yaml` is the app-of-apps that watches this directory.
 - `k8s/security/external-secrets/<category>/` — one `ExternalSecret` per service, grouped by category (`auth`, `productivity`, `infrastructure`, `automation`, `backup`, `forgejo`, `security`).
 - `k8s/charts/` — local Helm charts for services not available upstream.

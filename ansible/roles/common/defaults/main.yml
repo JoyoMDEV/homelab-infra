@@ -1,0 +1,4 @@
+---
+# true only for the first run on a new host, before Tailscale is set up:
+# keeps SSH and the k3s API open to everyone. See tasks/main.yml.
+common_bootstrap_open_ports: false
