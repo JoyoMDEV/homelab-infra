@@ -86,6 +86,30 @@
   # On a first run in --check the unit file does not exist yet.
   ignore_errors: "{{ ansible_check_mode }}"
 
+# systemd-networkd deletes every ip rule it did not create when it starts
+# (ManageForeignRoutingPolicyRules=yes). unattended-upgrades restarts it,
+# which wiped rules 5200/5201 on 2026-12-08/09; Tailscale and Cilium re-add
+# their own rules, ours stayed gone and Garage became unreachable for six
+# days (homelab/context-hub#96).
+- name: Create the systemd-networkd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/networkd.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep foreign ip rules when systemd-networkd starts
+  ansible.builtin.copy:
+    dest: /etc/systemd/networkd.conf.d/10-keep-foreign-rules.conf
+    content: |
+      # Managed by Ansible (role tailscale).
+      [Network]
+      ManageForeignRoutingPolicyRules=no
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Install tailscale-pod-rule unit
   ansible.builtin.template:
     src: tailscale-pod-rule.service.j2
