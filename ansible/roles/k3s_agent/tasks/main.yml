@@ -3,37 +3,86 @@
   ansible.builtin.command: tailscale ip -4
   register: k3s_agent_tailscale_ip
   changed_when: false
+  check_mode: false
 
 - name: Check if k3s is already installed
   ansible.builtin.stat:
     path: /usr/local/bin/k3s
   register: k3s_agent_binary
 
-- name: Set node labels based on location
-  ansible.builtin.set_fact:
-    k3s_agent_node_labels: >-
-      --node-label role=worker
-      --node-label location={{ location | default('home') }}
-      {% for l in k3s_agent_extra_labels %}--node-label {{ l }} {% endfor %}
-      {% for t in k3s_agent_taints %}--node-taint {{ t }} {% endfor %}
-
 - name: Require a pinned k3s version
   ansible.builtin.assert:
     that: k3s_agent_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
     fail_msg: "k3s_agent_version must be a pinned k3s release like v1.36.2+k3s1 (set k3s_version in group_vars/all/vars.yml), got '{{ k3s_agent_version }}'"
 
+- name: Read the server CA certificate
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/tls/server-ca.crt
+  delegate_to: "{{ groups['server'][0] }}"
+  register: k3s_agent_server_ca
+
+- name: Build the agent join token
+  ansible.builtin.set_fact:
+    k3s_agent_token: "K10{{ k3s_agent_server_ca.content | b64decode | hash('sha256') }}::node:{{ k3s_agent_token_secret }}"
+  no_log: true
+
+- name: Create the k3s config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Holds the join token, so 0600 and no diff output.
+- name: Write the k3s agent config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  notify: Restart k3s-agent
+
+- name: Create the k3s-agent.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s-agent.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Start the agent without command line flags
+  ansible.builtin.template:
+    src: k3s-agent.service.override.conf.j2
+    dest: /etc/systemd/system/k3s-agent.service.d/10-config.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s-agent
+
 - name: Install k3s agent
   # Runs only on a fresh host (when: below), curl | sh is the k3s installer.
+  # All options come from config.yaml above.
   # noqa command-instead-of-module no-changed-when risky-shell-pipe
   when: not k3s_agent_binary.stat.exists
-  ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | sh -s - agent \
-      --server {{ k3s_agent_server_url }} \
-      --token {{ k3s_agent_token }} \
-      --node-ip {{ k3s_agent_tailscale_ip.stdout }} \
-      {{ k3s_agent_node_labels }}
+  ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - agent
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_agent_version }}"
+
+# The installer wrote the token into the unit's command line before this
+# role used config.yaml. The drop-in overrides it; remove it from the unit
+# file too, so the file is not a copy of the token.
+- name: Remove the join token from the installer's unit file
+  ansible.builtin.replace:
+    path: /etc/systemd/system/k3s-agent.service
+    regexp: "^\\s*'--token'\\s*\\\\\\n\\s*'[^']*'\\s*\\\\\\n"
+    replace: ""
+  notify: Restart k3s-agent
+
+- name: Apply config changes now
+  ansible.builtin.meta: flush_handlers
 
 - name: Wait for k3s-agent to be running
   ansible.builtin.service:

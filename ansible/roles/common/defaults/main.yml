@@ -10,3 +10,7 @@ common_data_mounts: []
 # IPv4 networks allowed to reach SSH directly (break-glass when Tailscale is
 # down). Set in group_vars; empty = Tailscale only.
 common_ssh_lan_cidrs: []
+
+# Pod network (Cilium cluster-pool), allowed to reach the host itself.
+# Empty = no rule (hosts without k3s).
+common_pod_cidr: 10.42.0.0/16

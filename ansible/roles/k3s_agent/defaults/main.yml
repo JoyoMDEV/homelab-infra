@@ -1,9 +1,14 @@
 ---
 k3s_agent_version: "{{ k3s_version }}"
 k3s_agent_server_url: "https://{{ hostvars[groups['server'][0]]['tailscale_ip']['stdout'] }}:6443"
-k3s_agent_token: "{{ vault_k3s_token }}"
+
+# Agent join token (homelab/context-hub#87): the server's agent-token in the
+# full format "K10<sha256 of the server CA>::node:<secret>". The CA hash pins
+# the server certificate on first contact; the role reads it from the server.
+# The secret is the same vault_k3s_agent_token the k3s_server role sets.
+k3s_agent_token_secret: "{{ vault_k3s_agent_token }}"
 
 # Extra node labels ("key=value") and taints ("key=value:Effect"), set per
-# host in the inventory. Only applied when k3s is installed.
+# host in the inventory.
 k3s_agent_extra_labels: []
 k3s_agent_taints: []

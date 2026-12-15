@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# k3s agent config, read by "k3s agent" at start (homelab/context-hub#87).
+# The systemd drop-in k3s-agent.service.d/10-config.conf starts k3s without
+# flags, so the token is only in this file (0600), not in the unit.
+server: {{ k3s_agent_server_url }}
+token: "{{ k3s_agent_token }}"
+node-ip: {{ k3s_agent_tailscale_ip.stdout }}
+node-label:
+  - role=worker
+  - location={{ location | default('home') }}
+{% for l in k3s_agent_extra_labels %}
+  - {{ l }}
+{% endfor %}
+{% if k3s_agent_taints %}
+node-taint:
+{% for t in k3s_agent_taints %}
+  - {{ t }}
+{% endfor %}
+{% endif %}

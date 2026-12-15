@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Start k3s without flags: all options are in /etc/rancher/k3s/config.yaml
+# (homelab/context-hub#87). The empty ExecStart= clears the installer's
+# command line, which survives k3s upgrades in k3s.service.
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/k3s server
