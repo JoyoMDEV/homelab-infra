@@ -2,3 +2,7 @@
 # true only for the first run on a new host, before Tailscale is set up:
 # keeps SSH and the k3s API open to everyone. See tasks/main.yml.
 common_bootstrap_open_ports: false
+
+# Extra data disks to mount: list of {src, path, fstype (default ext4)}.
+# Always mounted with nofail, so a missing disk never blocks the boot.
+common_data_mounts: []

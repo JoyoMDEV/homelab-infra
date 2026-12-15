@@ -1,7 +1,9 @@
 ---
+# The unit is ssh.service on Ubuntu; "sshd" is only an alias that exists
+# while ssh.service is enabled, which it is not with socket activation (24.04).
 - name: Restart sshd
   ansible.builtin.service:
-    name: sshd
+    name: ssh
     state: restarted
 
 - name: Update CA certificates and restart k3s
