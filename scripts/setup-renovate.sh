@@ -3,12 +3,28 @@ set -euo pipefail
 
 # =============================================================================
 #  setup-renovate.sh
-#  Schreibt den GitHub Fine-grained PAT für Renovate nach Vault. Das
-#  ExternalSecret 'renovate-secret' (Namespace automation) übernimmt von dort
-#  die Pflege des Kubernetes Secrets.
+#  Writes the two GitHub tokens Renovate needs to Vault
+#  (homelab/context-hub#86):
 #
-#  VORAUSSETZUNGEN:
-#  - VAULT_TOKEN als Env-Var gesetzt
+#  1. RENOVATE_TOKEN for the GitHub Renovate run (CronJob 'renovate'):
+#     classic PAT of the bot account (NOT JoyoMDEV: an admin's token can
+#     bypass the "Main Protect" ruleset). The bot is a collaborator with
+#     Write on JoyoMDEV/homelab-infra. Scopes: public_repo, workflow.
+#     -> homelab/automation/renovate-secret
+#  2. RENOVATE_GITHUB_COM_TOKEN for the Forgejo run (CronJob
+#     'renovate-forgejo'), only to read release notes from github.com:
+#     fine-grained PAT, "Public repositories (read-only)", no permissions.
+#     -> homelab/automation/renovate-forgejo-secret (vault kv patch, the
+#        Forgejo token RENOVATE_TOKEN there stays as it is)
+#
+#  The ExternalSecrets 'renovate-secret' and 'renovate-forgejo-secret'
+#  (namespace automation) sync them into Kubernetes.
+#
+#  Tokens are read silently and passed to vault via stdin, so they do not
+#  show up in the shell history or the process list.
+#
+#  REQUIREMENTS:
+#  - VAULT_TOKEN set as env var
 #
 #  USAGE:
 #    export VAULT_TOKEN="..."
@@ -17,53 +33,51 @@ set -euo pipefail
 
 VAULT_NS="security"
 VAULT_POD="vault-0"
-VAULT_PATH="automation/renovate-secret"
 NAMESPACE="automation"
 
-: "${VAULT_TOKEN:?Bitte VAULT_TOKEN als Env-Var setzen}"
+: "${VAULT_TOKEN:?Please set VAULT_TOKEN as env var}"
 
-vault_kv_put() {
-  local path="$1"; shift
-  kubectl exec -n "$VAULT_NS" "$VAULT_POD" -- \
+# vault_kv <put|patch> <path below secret/homelab/> <key>, value on stdin
+vault_kv() {
+  local cmd="$1" path="$2" key="$3"
+  kubectl exec -i -n "$VAULT_NS" "$VAULT_POD" -c vault -- \
     env VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN="$VAULT_TOKEN" \
-    vault kv put "secret/homelab/${path}" "$@" >/dev/null
+    vault kv "$cmd" "secret/homelab/${path}" "${key}=-" >/dev/null
+}
+
+read_token() {
+  local prompt="$1" token
+  read -rsp "    ${prompt} (hidden): " token
+  echo "" >&2
+  if [[ -z "${token}" ]]; then
+    echo "ERROR: no token given." >&2
+    exit 1
+  fi
+  printf '%s' "${token}"
 }
 
 echo ""
-echo "============================================"
-echo "  Renovate Bot – Vault Secret Setup"
-echo "============================================"
-echo ""
-
-if ! kubectl get namespace "${NAMESPACE}" &>/dev/null; then
-  kubectl create namespace "${NAMESPACE}"
-fi
-
-echo "==> GitHub Fine-grained Personal Access Token"
-echo "    Berechtigungen für JoyoMDEV/homelab-infra:"
-echo "      Contents:      Read and Write"
-echo "      Pull requests: Read and Write"
-echo ""
-read -rsp "    Token eingeben (wird nicht angezeigt): " GITHUB_TOKEN
-echo ""
-
-if [[ -z "${GITHUB_TOKEN}" ]]; then
-  echo "FEHLER: Kein Token angegeben."
-  exit 1
-fi
+echo "==> 1/2 Classic PAT of the Renovate bot account (public_repo, workflow)"
+BOT_TOKEN=$(read_token "Bot token")
+printf '%s' "${BOT_TOKEN}" | vault_kv put automation/renovate-secret RENOVATE_TOKEN
+unset BOT_TOKEN
+echo "    Written: homelab/automation/renovate-secret RENOVATE_TOKEN"
 
 echo ""
-echo "==> Schreibe Token nach Vault ('homelab/${VAULT_PATH}')..."
-# RENOVATE_TOKEN ist der Key den Renovate via existingSecret erwartet
-vault_kv_put "${VAULT_PATH}" "RENOVATE_TOKEN=${GITHUB_TOKEN}"
-echo "    Geschrieben mit Key: RENOVATE_TOKEN"
+echo "==> 2/2 Read-only github.com token for renovate-forgejo"
+GH_READ_TOKEN=$(read_token "Read-only token")
+printf '%s' "${GH_READ_TOKEN}" | vault_kv patch automation/renovate-forgejo-secret RENOVATE_GITHUB_COM_TOKEN
+unset GH_READ_TOKEN
+echo "    Written: homelab/automation/renovate-forgejo-secret RENOVATE_GITHUB_COM_TOKEN"
 
 echo ""
-echo "==> Stoße sofortigen Sync des ExternalSecret an..."
-kubectl annotate externalsecret renovate-secret -n "${NAMESPACE}" \
-  force-sync="$(date +%s)" --overwrite 2>/dev/null || \
-  echo "    (ExternalSecret noch nicht deployt - wird beim nächsten ArgoCD-Sync abgeholt)"
+echo "==> Forcing a sync of the ExternalSecrets..."
+for es in renovate-secret renovate-forgejo-secret; do
+  kubectl annotate externalsecret "$es" -n "${NAMESPACE}" \
+    force-sync="$(date +%s)" --overwrite >/dev/null 2>&1 || \
+    echo "    ($es not deployed yet, picked up on the next ArgoCD sync)"
+done
 
 echo ""
-echo "Nächster Schritt – manuellen Lauf triggern:"
+echo "Next step, trigger a manual run:"
 echo "  kubectl create job renovate-test-\$(date +%s) --from=cronjob/renovate -n ${NAMESPACE}"
