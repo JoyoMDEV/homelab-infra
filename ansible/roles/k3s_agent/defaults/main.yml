@@ -2,3 +2,8 @@
 k3s_agent_version: "{{ k3s_version }}"
 k3s_agent_server_url: "https://{{ hostvars[groups['server'][0]]['tailscale_ip']['stdout'] }}:6443"
 k3s_agent_token: "{{ vault_k3s_token }}"
+
+# Extra node labels ("key=value") and taints ("key=value:Effect"), set per
+# host in the inventory. Only applied when k3s is installed.
+k3s_agent_extra_labels: []
+k3s_agent_taints: []

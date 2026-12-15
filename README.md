@@ -12,10 +12,10 @@ Kubernetes cluster on two home nodes (mini PC + Raspberry Pi), managed with Ansi
 │  k3s-worker-minipc    │  Pi 4B               │
 │  k3s server (SQLite)  │  k3s-worker-pi       │
 │  amd64, 16 GB, SSD    │  arm64, 8 GB         │
-│  all live volumes     │  1 TB USB-SSD        │
-│  homelab-dns          │  (role open, see     │
-│  USB-HDD: Garage      │   context-hub#97)    │
-│  (backups)            │                      │
+│  all live volumes     │  k3s agent           │
+│  homelab-dns          │  1 TB USB-SSD        │
+│  USB-HDD: Garage      │  tier=light (prefer  │
+│  (backups)            │   the minipc)        │
 └───────────────────────┴──────────────────────┘
 (Hetzner k3s-server retired 2026-11-27 and deleted; only the Storage Box is left)
 
