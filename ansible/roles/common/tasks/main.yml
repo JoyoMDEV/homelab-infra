@@ -112,6 +112,20 @@
     - {port: "22", comment: "SSH (Tailscale only)"}
     - {port: "6443", comment: "k3s API (Tailscale only)"}
 
+# Break-glass: SSH (not the k3s API) from the home LAN, IPv4 only, so a node
+# whose Tailscale does not come up is still reachable. On 2026-12-14 the Pi
+# was locked out exactly that way (homelab/context-hub#100). Login stays
+# key-only (sshd_config.j2), plus fail2ban.
+- name: Allow SSH from the home LAN (break-glass)
+  tags: [firewall]
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+    port: "22"
+    proto: tcp
+    comment: "SSH (home LAN, break-glass)"
+  loop: "{{ common_ssh_lan_cidrs }}"
+
 - name: SSH and the k3s API from anywhere (bootstrap only)
   tags: [firewall]
   community.general.ufw:

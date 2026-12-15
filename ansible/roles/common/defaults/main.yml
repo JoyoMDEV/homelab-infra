@@ -6,3 +6,7 @@ common_bootstrap_open_ports: false
 # Extra data disks to mount: list of {src, path, fstype (default ext4)}.
 # Always mounted with nofail, so a missing disk never blocks the boot.
 common_data_mounts: []
+
+# IPv4 networks allowed to reach SSH directly (break-glass when Tailscale is
+# down). Set in group_vars; empty = Tailscale only.
+common_ssh_lan_cidrs: []

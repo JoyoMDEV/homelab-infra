@@ -2,6 +2,9 @@
 # Non-secret variables for all hosts
 timezone: Europe/Berlin
 ssh_port: 22
+# SSH break-glass from the home LAN (common role), homelab/context-hub#100.
+common_ssh_lan_cidrs:
+  - 192.168.0.0/24
 
 # k3s
 # Pinned to what the cluster runs. Only used when k3s is installed on a new
