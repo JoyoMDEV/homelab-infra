@@ -4,10 +4,10 @@ Dieses Dokument beschreibt die Backup-Strategie für das Homelab-Setup bestehend
 
 **Infrastruktur:** Ziel sind nur noch die zwei Home-Nodes, der Hetzner-Server wurde am 2026-11-27 abgebaut. Geblieben ist die Hetzner Storage Box: Sie hält die **einzige Offsite-Kopie** (siehe "Offsite") und darf nicht entfernt werden.
 
-- `k3s-worker-minipc`: Live-Daten auf der SSD (PVCs, Postgres).
-- `k3s-worker-pi`: Garage auf der 1-TB-USB-HDD des Raspberry Pi, Ziel für alle Backups (Velero, CNPG, Forgejo-Dumps).
+- `k3s-worker-minipc`: Live-Daten auf der internen SSD (PVCs, Postgres). Dazu Garage auf der 1-TB-USB-HDD (`/mnt/data`), Ziel für alle Backups (Velero, CNPG, Forgejo-Dumps, node-data).
+- `k3s-worker-pi`: Seit 2026-12-14 ohne Garage. Die Platte hing bis dahin am Pi und ist nach dem Ausfall seiner SD-Karte an den minipc umgezogen (context-hub#97). Die künftige Rolle des Pi ist offen.
 
-Live-Daten und Backups liegen damit auf getrennten Geräten am selben Ort. Offsite: nächtlich eine verschlüsselte restic-Kopie aller Garage-Buckets auf der Hetzner Storage Box (context-hub#36, siehe "Offsite").
+Live-Daten und Backups liegen damit auf demselben Rechner, aber auf getrennten Datenträgern. Das ist bewusst so: Fällt der minipc aus, lässt sich die HDD an jeden anderen Rechner hängen. Brand oder Diebstahl hätten auch vorher beide Geräte getroffen, dafür gibt es die Offsite-Kopie. Offsite: nächtlich eine verschlüsselte restic-Kopie aller Garage-Buckets auf der Hetzner Storage Box (context-hub#36, siehe "Offsite").
 
 ---
 
@@ -149,10 +149,10 @@ make vault-edit
 
 | Zeit | Job | Ziel | Status |
 |---|---|---|---|
-| 02:00 | Velero Cluster-Backup | Garage (Pi-HDD) | ✅ |
-| 02:30 | Forgejo-Dump | Garage (Pi-HDD) | ✅ |
-| 03:00 | CNPG Base-Backup (ScheduledBackup, Plugin) | Garage (Pi-HDD) | ✅ |
-| 03:30 | `node-data-backup` (Vault, Vaultwarden, Paperless, Nextcloud) | Garage (Pi-HDD) | ✅ |
+| 02:00 | Velero Cluster-Backup | Garage (USB-HDD am minipc) | ✅ |
+| 02:30 | Forgejo-Dump | Garage (USB-HDD am minipc) | ✅ |
+| 03:00 | CNPG Base-Backup (ScheduledBackup, Plugin) | Garage (USB-HDD am minipc) | ✅ |
+| 03:30 | `node-data-backup` (Vault, Vaultwarden, Paperless, Nextcloud) | Garage (USB-HDD am minipc) | ✅ |
 | 04:30 | Offsite-Kopie aller Buckets | Hetzner Storage Box | ✅ |
 
 ---
@@ -203,7 +203,7 @@ make recovery-test   # Verifiziert dass Backup funktioniert
 
 ### Szenario B: Kompletter Cluster-Verlust
 1. Home-Nodes neu aufsetzen: `make ansible-run`
-2. CNPG aus Garage/Barman-Backup wiederherstellen (setzt voraus, dass die Pi-HDD mit Garage überlebt hat)
+2. CNPG aus Garage/Barman-Backup wiederherstellen (setzt voraus, dass die Garage-HDD überlebt hat; bei Ausfall des minipc an einen anderen Rechner hängen)
 3. Velero Cluster-State wiederherstellen
 
 **RTO:** ~2-4 Stunden | **RPO:** ~24 Stunden

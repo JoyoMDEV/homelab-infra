@@ -46,6 +46,16 @@
     regexp: '^127\.0\.1\.1'
     line: "127.0.1.1 {{ inventory_hostname }}"
 
+# Ubuntu 24.04 starts sshd through ssh.socket, so on a fresh host /run/sshd
+# does not exist yet and "sshd -t" (the validate below) fails without it.
+- name: Create the sshd privilege separation directory
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Configure SSH hardening
   ansible.builtin.template:
     src: sshd_config.j2
@@ -154,6 +164,20 @@
     state: enabled
     default: deny
     direction: incoming
+
+- name: Mount data disks
+  ansible.posix.mount:
+    src: "{{ item.src }}"
+    path: "{{ item.path }}"
+    fstype: "{{ item.fstype | default('ext4') }}"
+    opts: defaults,nofail
+    dump: "0"
+    passno: "2"
+    state: mounted
+  loop: "{{ common_data_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  tags: [mounts]
 
 - name: Enable unattended-upgrades
   ansible.builtin.dpkg_selections:
