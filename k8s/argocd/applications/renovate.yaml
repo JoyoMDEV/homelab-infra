@@ -18,9 +18,40 @@ spec:
           successfulJobsHistoryLimit: 3
           failedJobsHistoryLimit: 3
 
+          # Renovate runs as a GitHub App, not as JoyoMDEV: an admin's token
+          # may bypass the "Main Protect" ruleset (homelab/context-hub#86).
+          # Before each run this mints a 1-hour installation token from the
+          # app's private key (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY from
+          # renovate-secret) with the node that ships in the Renovate image.
+          preCommand: |
+            RENOVATE_TOKEN=$(node -e '
+              const crypto = require("crypto");
+              const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+              const now = Math.floor(Date.now() / 1000);
+              const head = b64({ alg: "RS256", typ: "JWT" }) + "." +
+                b64({ iat: now - 60, exp: now + 540, iss: process.env.GITHUB_APP_ID });
+              const jwt = head + "." + crypto.sign("RSA-SHA256", Buffer.from(head),
+                process.env.GITHUB_APP_PRIVATE_KEY).toString("base64url");
+              const gh = async (method, path) => {
+                const r = await fetch("https://api.github.com" + path, { method, headers: {
+                  Authorization: "Bearer " + jwt, Accept: "application/vnd.github+json",
+                  "User-Agent": "renovate-homelab" } });
+                const j = await r.json();
+                if (!r.ok) { console.error(method, path, r.status, j.message); process.exit(1); }
+                return j;
+              };
+              (async () => {
+                const inst = await gh("GET", "/repos/JoyoMDEV/homelab-infra/installation");
+                const tok = await gh("POST", "/app/installations/" + inst.id + "/access_tokens");
+                process.stdout.write(tok.token);
+              })();
+            ')
+            export RENOVATE_TOKEN
+            unset GITHUB_APP_PRIVATE_KEY
+
         # existingSecret ist ein TOP-LEVEL Wert, NICHT unter renovate:
         # Das Secret wird als envFrom.secretRef in den Pod gemountet.
-        # Key im Secret muss RENOVATE_TOKEN heißen.
+        # Keys: GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (siehe preCommand).
         existingSecret: renovate-secret
 
         renovate:
