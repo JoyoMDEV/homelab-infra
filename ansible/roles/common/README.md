@@ -20,6 +20,7 @@ Base hardening and configuration applied to every host in the inventory.
 |----------|---------|-------------|
 | `timezone` | `Europe/Berlin` | System timezone |
 | `ssh_port` | `22` | SSH port |
+| `common_ssh_lan_cidrs` | `[]` | IPv4 networks allowed to reach SSH directly (break-glass if Tailscale is down); set in `group_vars` |
 | `common_data_mounts` | `[]` | Data disks to mount (`src`, `path`, optional `fstype`), always with `nofail`. Set per host in the inventory |
 | `common_bootstrap_open_ports` | `false` | First run on a new host only: keep 22/6443 open to everyone until Tailscale is up |
 
