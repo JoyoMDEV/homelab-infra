@@ -3,6 +3,7 @@
   ansible.builtin.command: tailscale ip -4
   register: k3s_server_tailscale_ip
   changed_when: false
+  check_mode: false
 
 - name: Check if k3s_server is already installed
   ansible.builtin.stat:
@@ -14,27 +15,84 @@
     that: k3s_server_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
     fail_msg: "k3s_server_version must be a pinned k3s release like v1.36.2+k3s1 (set k3s_version in group_vars/all/vars.yml), got '{{ k3s_server_version }}'"
 
+- name: Require an agent token
+  ansible.builtin.assert:
+    that: k3s_server_agent_token | length >= 32
+    fail_msg: "Set vault_k3s_agent_token (openssl rand -hex 32) in inventory/group_vars/all/vault.yml"
+  no_log: true
+
+- name: Create the k3s config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the API audit policy
+  ansible.builtin.template:
+    src: audit-policy.yaml.j2
+    dest: /etc/rancher/k3s/audit-policy.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s
+
+# Holds the agent token, so 0600 and no diff output.
+- name: Write the k3s server config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  notify: Restart k3s
+
+- name: Create the k3s.service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Start k3s without command line flags
+  ansible.builtin.template:
+    src: k3s.service.override.conf.j2
+    dest: /etc/systemd/system/k3s.service.d/10-config.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s
+
 # Only runs on a fresh host. The current server (minipc) was not installed
 # this way: on 2026-11-27 the SQLite datastore, certificates and token were
-# moved over from the Hetzner k3s-server (context-hub#35). Keep these flags in
-# line with /etc/systemd/system/k3s.service on the minipc.
+# moved over from the Hetzner k3s-server (context-hub#35). All options come
+# from config.yaml above.
 - name: Install k3s server
   # Runs only on a fresh host (when: below), curl | sh is the k3s installer.
   # noqa command-instead-of-module no-changed-when risky-shell-pipe
   when: not k3s_server_binary.stat.exists
-  ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | sh -s - server \
-      --write-kubeconfig-mode 644 \
-      --disable servicelb \
-      --node-ip {{ k3s_server_tailscale_ip.stdout }} \
-      --flannel-iface tailscale0 \
-      --flannel-backend=none \
-      --disable-network-policy \
-      --node-label role=server \
-      --node-label location={{ location | default('home') }} \
-      --tls-san {{ k3s_server_tailscale_ip.stdout }}
+  ansible.builtin.shell: curl -sfL https://get.k3s.io | sh -s - server
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
+
+# Leftovers from when the minipc was an agent of the Hetzner server: a
+# disabled unit with that cluster's token, and an uninstall script that
+# would wipe /var/lib/rancher if run by mistake.
+- name: Remove the old k3s agent unit and uninstall script
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/k3s-agent.service
+    - /etc/systemd/system/k3s-agent.service.env
+    - /usr/local/bin/k3s-agent-uninstall.sh
+  notify: Reload systemd
+
+- name: Apply config changes now
+  ansible.builtin.meta: flush_handlers
 
 - name: Wait for k3s to be ready
   ansible.builtin.command: k3s kubectl get nodes
@@ -52,19 +110,6 @@
 - name: Display cluster info
   ansible.builtin.debug:
     msg: "{{ k3s_server_node_status.stdout_lines }}"
-
-- name: Read node token
-  ansible.builtin.slurp:
-    src: /var/lib/rancher/k3s/server/node-token
-  register: k3s_server_token
-
-- name: Show join info
-  ansible.builtin.debug:
-    msg: >
-      k3s server is ready!
-      Join workers with:
-      K3S_URL=https://{{ k3s_server_tailscale_ip.stdout }}:6443
-      K3S_TOKEN={{ k3s_server_token.content | b64decode | trim }}
 
 - name: Fetch kubeconfig
   ansible.builtin.fetch:

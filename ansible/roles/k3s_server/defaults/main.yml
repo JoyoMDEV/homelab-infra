@@ -2,3 +2,26 @@
 k3s_server_version: "{{ k3s_version }}"
 k3s_server_disable:
   - servicelb
+
+# Node labels ("key=value"). k3s applies them at start; set per host in the
+# inventory to keep labels a node already has.
+k3s_server_node_labels:
+  - role=server
+  - location={{ location | default('home') }}
+
+# Separate join token for agents (homelab/context-hub#87). Agents join with
+# "K10<ca-hash>::node:<this>", which cannot be used to join as a server. The
+# server token never leaves the server. Set in the ansible-vault file:
+#   vault_k3s_agent_token: "<openssl rand -hex 32>"
+k3s_server_agent_token: "{{ vault_k3s_agent_token }}"
+
+# Encrypt Secrets at rest in the datastore. Enabling it on an existing
+# server is a one-time manual procedure (k3s secrets-encrypt enable ...),
+# see the README. The key is in /var/lib/rancher/k3s/server/cred/.
+k3s_server_secrets_encryption: true
+
+# Kubernetes API audit log, rotated by the API server.
+k3s_server_audit_log_path: /var/lib/rancher/k3s/server/logs/audit.log
+k3s_server_audit_log_maxage: 30
+k3s_server_audit_log_maxbackup: 10
+k3s_server_audit_log_maxsize: 100

@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+# k3s server config, read by "k3s server" at start (homelab/context-hub#87).
+# The systemd drop-in k3s.service.d/10-config.conf starts k3s without flags,
+# so this file is the only source of server options.
+write-kubeconfig-mode: "0600"
+node-ip: {{ k3s_server_tailscale_ip.stdout }}
+tls-san:
+  - {{ k3s_server_tailscale_ip.stdout }}
+flannel-iface: tailscale0
+# Cilium is the CNI and enforces NetworkPolicies.
+flannel-backend: none
+disable-network-policy: true
+disable:
+{% for d in k3s_server_disable %}
+  - {{ d }}
+{% endfor %}
+node-label:
+{% for l in k3s_server_node_labels %}
+  - {{ l }}
+{% endfor %}
+agent-token: "{{ k3s_server_agent_token }}"
+secrets-encryption: {{ k3s_server_secrets_encryption | bool | lower }}
+kube-apiserver-arg:
+  - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
+  - audit-log-path={{ k3s_server_audit_log_path }}
+  - audit-log-maxage={{ k3s_server_audit_log_maxage }}
+  - audit-log-maxbackup={{ k3s_server_audit_log_maxbackup }}
+  - audit-log-maxsize={{ k3s_server_audit_log_maxsize }}

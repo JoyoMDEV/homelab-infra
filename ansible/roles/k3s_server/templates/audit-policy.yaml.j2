@@ -1,0 +1,37 @@
+# {{ ansible_managed }}
+# Kubernetes API audit policy (homelab/context-hub#87). First match wins.
+# Secrets are only ever logged at Metadata level: who did what to which
+# object, never the content.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Noise: health probes, leader election, events.
+  - level: None
+    nonResourceURLs:
+      - /healthz*
+      - /livez*
+      - /readyz*
+      - /version
+      - /metrics
+  - level: None
+    resources:
+      - group: coordination.k8s.io
+        resources: ["leases"]
+      - group: ""
+        resources: ["events"]
+      - group: events.k8s.io
+        resources: ["events"]
+  # Credentials: every access, including reads.
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "serviceaccounts/token"]
+      - group: authentication.k8s.io
+        resources: ["tokenreviews"]
+  # Other reads are too frequent to be worth keeping.
+  - level: None
+    verbs: ["get", "list", "watch"]
+  # All changes.
+  - level: Metadata

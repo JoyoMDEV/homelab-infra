@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Start the agent without flags: all options, including the join token, are
+# in /etc/rancher/k3s/config.yaml (homelab/context-hub#87). The empty
+# ExecStart= clears the installer's command line, which had the token in a
+# world-readable unit file.
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/k3s agent
