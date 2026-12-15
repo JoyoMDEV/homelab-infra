@@ -165,6 +165,19 @@
     default: deny
     direction: incoming
 
+# Traefik (80/443/2223) and homelab-dns (53) run with hostNetwork as
+# non-root users; NET_BIND_SERVICE alone does not let a non-root process
+# bind below 1024. Until 2026-12 this was a hand-made file on the minipc,
+# so the rebuilt Pi's Traefik crashed with "bind: permission denied".
+- name: Allow unprivileged processes to bind low ports
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "0"
+    sysctl_file: /etc/sysctl.d/99-unprivileged-ports.conf
+    sysctl_set: true
+    state: present
+  tags: [sysctl]
+
 - name: Mount data disks
   ansible.posix.mount:
     src: "{{ item.src }}"

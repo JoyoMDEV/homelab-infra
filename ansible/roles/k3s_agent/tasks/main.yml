@@ -14,6 +14,8 @@
     k3s_agent_node_labels: >-
       --node-label role=worker
       --node-label location={{ location | default('home') }}
+      {% for l in k3s_agent_extra_labels %}--node-label {{ l }} {% endfor %}
+      {% for t in k3s_agent_taints %}--node-taint {{ t }} {% endfor %}
 
 - name: Require a pinned k3s version
   ansible.builtin.assert:

@@ -14,9 +14,11 @@ Installs k3s as a worker node and joins it to the existing control plane over th
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `k3s_agent_version` | `""` | k3s version (empty = latest stable, should match server) |
+| `k3s_agent_version` | `{{ k3s_version }}` | Pinned k3s version, must match the server |
 | `k3s_agent_server_url` | `https://<tailscale-ip-of-server>:6443` | k3s API server URL |
 | `k3s_agent_token` | `{{ vault_k3s_token }}` | Node join token (from Vault) |
+| `k3s_agent_extra_labels` | `[]` | Extra node labels (`key=value`), set per host in the inventory |
+| `k3s_agent_taints` | `[]` | Node taints (`key=value:Effect`), set per host in the inventory |
 
 ## Vault variables required
 

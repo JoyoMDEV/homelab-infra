@@ -173,10 +173,9 @@ spec:
               env:
                 - name: HOME
                   value: /tmp
-                # Temporary: the Pi is down until it is rebuilt (homelab/context-hub#97,
-                # #98). Remove it from this list once the node is back.
+                # Space separated nodes the nodes check skips (known to be down).
                 - name: HC_IGNORE_NODES
-                  value: "k3s-worker-pi"
+                  value: ""
                 - name: HC_PING_KEY
                   valueFrom:
                     secretKeyRef:
