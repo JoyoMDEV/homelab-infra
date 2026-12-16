@@ -27,7 +27,10 @@ spec:
         sso:
           enabled: true
           authority: https://auth.homelab.local/realms/homelab
-          scopes: "email profile"
+          # offline_access: without it Keycloak issues no refresh token and the
+          # web vault fails with "No refresh token or API key found". The
+          # Keycloak client also needs an access token lifespan > 5 min.
+          scopes: "email profile offline_access"
           pkce: true
           signupsMatchEmail: true
           existingSecret: vaultwarden-secret
