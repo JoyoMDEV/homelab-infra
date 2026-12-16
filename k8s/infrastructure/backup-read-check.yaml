@@ -1,0 +1,105 @@
+---
+# Weekly read test of the restic repositories (homelab/context-hub#106).
+# The nightly jobs run `restic check`, which only verifies the repository
+# structure. This job also downloads and verifies pack data, so a bit rot
+# or a broken upload on Garage or the Storage Box shows up before a
+# restore needs it:
+#   - node-backups (Garage, node-data-backup)
+#   - restic-homelab (Storage Box, offsite-backup), the only offsite copy
+# Each week reads one quarter of the data (--read-data-subset n/4, n from
+# the ISO week), so after four weeks everything was read once. At current
+# sizes that is about 2 GB per week.
+#
+# homelab-healthcheck reports it as backup-read-check (max age 8 days).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-read-check
+  namespace: backup
+spec:
+  # Sunday, after node-data-backup (03:30) and offsite-backup (04:30).
+  schedule: "30 5 * * 0"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: backup-read-check
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  n=$(( $(date +%V | sed 's/^0//') % 4 + 1 ))
+                  echo "==> reading subset $n/4"
+                  # The nightly jobs may still hold a lock; wait instead of failing.
+                  chk() { restic check --retry-lock 30m --read-data-subset "$n/4"; }
+
+                  echo "==> node-backups (Garage)"
+                  RESTIC_REPOSITORY=s3:http://garage.infrastructure.svc.cluster.local:3900/node-backups \
+                    RESTIC_PASSWORD_FILE=/node/restic-password chk
+
+                  echo "==> restic-homelab (Storage Box)"
+                  mkdir -p /root/.ssh && chmod 700 /root/.ssh
+                  install -m 600 /offsite/ssh-privatekey /root/.ssh/id_ed25519
+                  install -m 600 /offsite/known-hosts /root/.ssh/known_hosts
+                  H=$(cat /offsite/storage-box-host); U=$(cat /offsite/storage-box-user); P=$(cat /offsite/storage-box-port)
+                  # Host key is pinned (known-hosts from the setup script), no accept-new.
+                  printf 'Host storagebox\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile /root/.ssh/id_ed25519\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 60\n' "$H" "$P" "$U" > /root/.ssh/config
+                  RESTIC_REPOSITORY=sftp:storagebox:restic-homelab \
+                    RESTIC_PASSWORD_FILE=/offsite/restic-password chk
+                  echo "==> all repositories ok"
+              env:
+                - name: AWS_DEFAULT_REGION
+                  value: garage
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: node-backup-secret
+                      key: garage-access-key-id
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: node-backup-secret
+                      key: garage-secret-access-key
+                - name: RESTIC_CACHE_DIR
+                  value: /cache
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: node-secret
+                  mountPath: /node
+                  readOnly: true
+                - name: offsite-secret
+                  mountPath: /offsite
+                  readOnly: true
+                - name: cache
+                  mountPath: /cache
+          volumes:
+            - name: node-secret
+              secret:
+                secretName: node-backup-secret
+                defaultMode: 0400
+                items:
+                  - key: restic-password
+                    path: restic-password
+            - name: offsite-secret
+              secret:
+                secretName: offsite-backup-secret
+                defaultMode: 0400
+            - name: cache
+              emptyDir: {}
