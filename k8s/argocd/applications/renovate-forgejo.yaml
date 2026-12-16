@@ -48,7 +48,7 @@ spec:
               "endpoint": "http://forgejo.forgejo.svc.cluster.local/api/v1",
               "gitUrl": "endpoint",
               "gitAuthor": "Renovate Bot <renovate@homelab.local>",
-              "repositories": ["homelab/tofu", "joyo/portfolio"],
+              "repositories": ["homelab/tofu", "joyo/portfolio", "joyo/azure-platform"],
               "autodiscover": false,
               "onboarding": false,
               "requireConfig": "required"
