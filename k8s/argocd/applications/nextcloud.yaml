@@ -244,6 +244,10 @@ spec:
 
         nginx:
           enabled: true
+          # The chart defaults to nginx:alpine, a floating tag.
+          image:
+            repository: nginx
+            tag: 1.31.10-alpine
           # Chart 9 lowers the nginx default from 10G to 512M; keep large
           # single-request uploads (WebDAV clients without chunking) working.
           config:

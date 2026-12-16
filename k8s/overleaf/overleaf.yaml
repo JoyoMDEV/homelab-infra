@@ -43,7 +43,9 @@ spec:
             - until nc -z overleaf-redis 6379; do echo waiting for redis; sleep 2; done
       containers:
         - name: overleaf
-          image: sharelatex/sharelatex:latest
+          # Pinned (was latest, same image on 2026-12-16). Major updates need
+          # the Overleaf upgrade notes (data migrations).
+          image: sharelatex/sharelatex:6.3.4
           ports:
             - containerPort: 80
           env:

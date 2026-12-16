@@ -110,7 +110,7 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "Never automerge core infrastructure and data stores, even for patches. argo-cd: a broken self-update cannot be healed by ArgoCD itself. external-secrets, velero, traefik, renovate: secrets, backups, ingress and the updater itself (context-hub#86)",
+      "description": "Never automerge core infrastructure and data stores, even for patches. argo-cd: a broken self-update cannot be healed by ArgoCD itself. external-secrets, velero, traefik, renovate: secrets, backups, ingress and the updater itself (context-hub#86). paperless-ngx, sharelatex: apps with their own data migrations (context-hub#89)",
       "matchPackageNames": [
         "cilium",
         "k3s-io/k3s",
@@ -121,8 +121,9 @@
         "cloudnative-pg",
         "/^ghcr\\.io/cloudnative-pg//",
         "redis",
-        "/^(docker\\.io/)?bitnami/redis$/",
         "mongo",
+        "ghcr.io/paperless-ngx/paperless-ngx",
+        "sharelatex/sharelatex",
         "argo-cd",
         "cert-manager",
         "plugin-barman-cloud",
