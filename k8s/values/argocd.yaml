@@ -4,12 +4,21 @@
 global:
   domain: argocd.homelab.local
 
+# Memory requests: measured usage (2026-12-16) rounded up, so the
+# scheduler knows what the pods need (homelab/context-hub#94). No limits.
+
 # Disable HA (single node)
 controller:
   replicas: 1
+  resources:
+    requests:
+      memory: 512Mi
 
 server:
   replicas: 1
+  resources:
+    requests:
+      memory: 64Mi
 
   # Disable TLS on argocd-server (Traefik handles TLS)
   extraArgs:
@@ -24,12 +33,26 @@ server:
 
 repoServer:
   replicas: 1
+  resources:
+    requests:
+      memory: 128Mi
 
 applicationSet:
   replicas: 1
+  resources:
+    requests:
+      memory: 32Mi
+
+notifications:
+  resources:
+    requests:
+      memory: 32Mi
 
 redis:
   enabled: true
+  resources:
+    requests:
+      memory: 32Mi
 
 # Keycloak OIDC wird verwendet
 dex:

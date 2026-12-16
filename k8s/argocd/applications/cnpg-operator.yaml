@@ -23,6 +23,11 @@ spec:
     targetRevision: "0.30.0"
     helm:
       releaseName: cnpg-operator
+      valuesObject:
+        # Measured usage (2026-12-16) rounded up (homelab/context-hub#94).
+        resources:
+          requests:
+            memory: 64Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: infrastructure

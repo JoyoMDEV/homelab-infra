@@ -249,6 +249,9 @@ spec:
           config:
             serverBlockCustom: |
               client_max_body_size 10G;
+          resources:
+            requests:
+              memory: 16Mi
 
         persistence:
           enabled: true
@@ -278,6 +281,10 @@ spec:
 
         cronjob:
           enabled: true
+          sidecar:
+            resources:
+              requests:
+                memory: 32Mi
 
         startupProbe:
           enabled: true
