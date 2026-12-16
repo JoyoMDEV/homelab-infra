@@ -6,14 +6,14 @@ metadata:
   name: cert-sync
   namespace: kube-system
 ---
-# ClusterRole: only the 3 secrets this job actually touches, by name, but
+# ClusterRole: only the 2 secrets this job actually touches, by name, but
 # necessarily cluster-wide because the CA gets synced to whatever namespaces
 # carry the homelab.local/inject-ca=true label at run time (unknown ahead of
 # time, so can't be scoped to a fixed set of namespaced Roles).
 # - namespaces: list/get, to find labeled ones (list can't be resourceNames-scoped)
 # - secrets: get/create/patch/update, but only homelab-wildcard-tls (source in
-#   'infrastructure', destination in 'kube-system'), homelab-ca-keypair (source
-#   in 'cert-manager'), and homelab-ca (destination in labeled namespaces)
+#   'infrastructure', also the source of the CA certificate; destination in
+#   'kube-system') and homelab-ca (destination in labeled namespaces)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -24,7 +24,9 @@ rules:
     verbs: ["list", "get"]
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: ["homelab-wildcard-tls", "homelab-ca-keypair", "homelab-ca"]
+    # No homelab-ca-keypair (holds the CA private key): the CA certificate
+    # comes from ca.crt of the wildcard secret (context-hub#92).
+    resourceNames: ["homelab-wildcard-tls", "homelab-ca"]
     verbs: ["get", "patch", "update"]
   # "create" cannot be restricted by resourceNames (the name is not known to
   # RBAC before the object exists), so the rule above never allowed creating
@@ -63,9 +65,6 @@ rules:
     resources: ["daemonsets"]
     resourceNames: ["traefik"]
     verbs: ["get", "patch"]
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -144,17 +143,11 @@ spec:
                         -p "{\"data\":{\"tls.crt\":\"${SRC_CRT}\",\"tls.key\":\"${SRC_KEY}\"}}"
 
                       echo "    Restarting Traefik..."
-                      OLD_POD=$(kubectl get pod -n "${DST_NS}" \
-                        -l app.kubernetes.io/name=traefik \
-                        -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
                       # Traefik runs as a DaemonSet in this cluster (not a
                       # Deployment) - rollout restart/status both need the
-                      # matching resource type or they 404.
+                      # matching resource type or they 404. No pod deletes:
+                      # the job may only patch the DaemonSet (context-hub#92).
                       kubectl rollout restart daemonset/traefik -n "${DST_NS}"
-                      if [ -n "${OLD_POD}" ]; then
-                        kubectl delete pod "${OLD_POD}" -n "${DST_NS}" \
-                          --wait=false 2>/dev/null || true
-                      fi
                       kubectl rollout status daemonset/traefik \
                         -n "${DST_NS}" --timeout=180s || true
                     fi
@@ -174,12 +167,18 @@ spec:
                   echo "==> [2/2] Syncing homelab-ca to labeled namespaces..."
 
                   CA_SECRET="homelab-ca"
-                  CA_SRC_NS="cert-manager"
+                  CA_SRC_NS="infrastructure"
                   LABEL="homelab.local/inject-ca=true"
 
-                  # Read CA cert from cert-manager (public part only, no key)
-                  CA_CRT=$(kubectl get secret homelab-ca-keypair -n "${CA_SRC_NS}" \
-                    -o jsonpath='{.data.tls\.crt}')
+                  # CA certificate from ca.crt of the wildcard secret, which
+                  # cert-manager's CA issuer fills in. Not from
+                  # homelab-ca-keypair: that secret holds the CA private key.
+                  CA_CRT=$(kubectl get secret homelab-wildcard-tls -n "${CA_SRC_NS}" \
+                    -o jsonpath='{.data.ca\.crt}')
+                  if [ -z "${CA_CRT}" ]; then
+                    echo "    ca.crt missing in homelab-wildcard-tls, aborting."
+                    exit 1
+                  fi
 
                   # Find all namespaces with the inject-ca label
                   NAMESPACES=$(kubectl get namespaces \
