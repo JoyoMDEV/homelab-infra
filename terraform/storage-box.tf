@@ -8,6 +8,11 @@
 # the box). That key can delete files but not ZFS snapshots, which only the
 # Hetzner console/API can manage, so the snapshots protect the backup
 # history against a compromised cluster (context-hub#105).
+#
+# The local state is out of date: the snapshot plan and WebDAV below were
+# set by hand in the Hetzner console on 2026-12-16; this file only mirrors
+# them. Moving the box to OpenTofu (homelab/tofu) with an import is
+# context-hub#108.
 
 # WICHTIG: ssh_keys können nach der Erstellung nicht per API geändert werden.
 # Änderungen erzwingen Resource-Replacement (= Datenverlust!).
@@ -32,9 +37,9 @@ resource "hcloud_storage_box" "main" {
   access_settings = {
     reachable_externally = true # Nextcloud Pod + Restic brauchen externen Zugriff
     samba_enabled        = false
-    ssh_enabled          = true # primär: Nextcloud External Storage + Restic/Velero
-    webdav_enabled       = true # sekundär: manueller Zugriff / Debugging
-    zfs_enabled          = true # kostenlose ZFS Point-in-Time Snapshots
+    ssh_enabled          = true  # primär: Nextcloud External Storage + Restic/Velero
+    webdav_enabled       = false # nothing uses it; was reachable from outside with a password
+    zfs_enabled          = true  # kostenlose ZFS Point-in-Time Snapshots
   }
 
   # Daily, after the offsite backup (04:30, a few minutes): at most one day
