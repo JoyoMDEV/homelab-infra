@@ -78,7 +78,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: check
-              image: alpine/k8s:1.36.8
+              image: alpine/k8s:1.37.4
               command: ["/bin/sh", "-c"]
               args:
                 - |
