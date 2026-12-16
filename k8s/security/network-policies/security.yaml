@@ -1,0 +1,76 @@
+---
+# Ingress isolation for the namespace security (Vault, Vaultwarden),
+# homelab/context-hub#88. Only ingress: what these pods connect to is not
+# restricted.
+#
+# Cilium policies are additive. As soon as any policy selects a pod for
+# ingress, only what some policy allows gets through. "host" and
+# "remote-node" are the nodes: kubelet probes and Traefik, which runs with
+# hostNetwork and so connects from a node address. Pods that use hostNetwork
+# count as nodes, too (Traefik, Cilium, homelab-dns).
+#
+# Empty rule ({}), not an empty list: "ingress: []" is invalid since Cilium
+# 1.17 and the policy would silently not apply.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: security-default-deny
+  namespace: security
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+
+---
+# Vault: the UI and OIDC login through Traefik (hcvault.homelab.local),
+# External Secrets, and the Vault check of homelab-healthcheck. Scripts that
+# use kubectl port-forward are not affected (port-forward does not go
+# through the pod network).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vault
+  namespace: security
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vault
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-secrets
+            app.kubernetes.io/name: external-secrets
+        - matchLabels:
+            io.kubernetes.pod.namespace: infrastructure
+            app: homelab-healthcheck
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+---
+# Vaultwarden: only through Traefik (vault.homelab.local).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vaultwarden
+  namespace: security
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vaultwarden
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

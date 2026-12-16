@@ -1,0 +1,101 @@
+---
+# Ingress isolation for the namespace infrastructure (Postgres, Redis,
+# Garage, CNPG), homelab/context-hub#88. Only ingress. How the rules work:
+# see security.yaml.
+#
+# Within the namespace everything stays open: the CNPG operator and the
+# barman-cloud plugin talk to the Postgres pod, Postgres archives WAL to
+# Garage, homelab-healthcheck checks all of them. From outside, each data
+# store only accepts its own clients.
+
+# Same namespace and the nodes (kubelet probes, the API server calling the
+# CNPG webhook).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: infrastructure-default
+  namespace: infrastructure
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - {}
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+
+---
+# Postgres: Keycloak, Nextcloud, Paperless.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: homelab-pg
+  namespace: infrastructure
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: homelab-pg
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: auth
+            app.kubernetes.io/name: keycloakx
+        - matchLabels:
+            io.kubernetes.pod.namespace: productivity
+            app.kubernetes.io/name: nextcloud
+        - matchLabels:
+            io.kubernetes.pod.namespace: productivity
+            app.kubernetes.io/name: paperless-ngx
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+
+---
+# Redis: Nextcloud and Paperless.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: redis
+  namespace: infrastructure
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: productivity
+            app.kubernetes.io/name: nextcloud
+        - matchLabels:
+            io.kubernetes.pod.namespace: productivity
+            app.kubernetes.io/name: paperless-ngx
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+
+---
+# Garage S3: everything in the namespace backup (Velero, node-data-backup,
+# offsite-backup, backup-read-check) and the Forgejo backup job.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: garage
+  namespace: infrastructure
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: backup
+        - matchLabels:
+            io.kubernetes.pod.namespace: forgejo
+            app: forgejo-backup
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP

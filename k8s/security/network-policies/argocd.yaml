@@ -1,0 +1,70 @@
+---
+# Ingress isolation for the namespace argocd, homelab/context-hub#88. Only
+# ingress. How the rules work: see security.yaml. The rules follow the
+# argo-cd chart's own networkPolicy templates.
+#
+# If a broken policy stops ArgoCD from syncing (controller -> repo-server),
+# ArgoCD cannot heal it itself: delete the policies by hand,
+# kubectl -n argocd delete cnp --all, and fix them in git.
+
+# Everything in the namespace: only the nodes (kubelet probes, Traefik ->
+# argocd-server for argocd.homelab.local).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: argocd-default
+  namespace: argocd
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: argocd-repo-server
+  namespace: argocd
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-repo-server
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: argocd-application-controller
+        - matchLabels:
+            app.kubernetes.io/name: argocd-server
+        - matchLabels:
+            app.kubernetes.io/name: argocd-applicationset-controller
+        - matchLabels:
+            app.kubernetes.io/name: argocd-notifications-controller
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: argocd-redis
+  namespace: argocd
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-redis
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: argocd-application-controller
+        - matchLabels:
+            app.kubernetes.io/name: argocd-server
+        - matchLabels:
+            app.kubernetes.io/name: argocd-repo-server
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP

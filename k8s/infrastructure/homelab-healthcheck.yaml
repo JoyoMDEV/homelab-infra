@@ -67,6 +67,11 @@ spec:
       backoffLimit: 0
       activeDeadlineSeconds: 300
       template:
+        metadata:
+          labels:
+            # Selected by the Vault network policy
+            # (k8s/security/network-policies/security.yaml).
+            app: homelab-healthcheck
         spec:
           serviceAccountName: homelab-healthcheck
           restartPolicy: Never
