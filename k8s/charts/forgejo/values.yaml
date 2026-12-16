@@ -36,6 +36,10 @@ migrations:
 runner:
   enabled: true
   image: code.forgejo.org/forgejo/runner:13.3.0
+  # Init container that renders the runner config. Here and not in the
+  # template so that Renovate sees it.
+  renderConfig:
+    image: busybox:1.38
   dindImage: docker:29.10.2-dind
   # amd64 node: CI images (node, pulumi) and plenty of RAM.
   nodeName: k3s-worker-minipc

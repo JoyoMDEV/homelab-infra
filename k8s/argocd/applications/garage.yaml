@@ -23,6 +23,11 @@ spec:
           # apply its own copy.
           kubernetesSkipCrd: true
 
+        # The chart defaults to busybox:stable, a floating tag.
+        initImage:
+          repository: busybox
+          tag: "1.38"
+
         deployment:
           replicaCount: 1
 

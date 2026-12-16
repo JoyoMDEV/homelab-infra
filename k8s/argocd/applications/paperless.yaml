@@ -15,7 +15,9 @@ spec:
       values: |
         image:
           repository: ghcr.io/paperless-ngx/paperless-ngx
-          tag: latest
+          # Pinned (was latest, same image on 2026-12-16). Renovate updates
+          # it; read the release notes for migrations before merging.
+          tag: 3.5.1
           pullPolicy: IfNotPresent
 
         # Eingebauten Redis-Subchart deaktivieren → externen Redis nutzen
@@ -122,7 +124,7 @@ spec:
               - --chromium-allow-list=file:///tmp/.*
 
           tika:
-            image: apache/tika:latest
+            image: apache/tika:4.3.0
             ports:
               - containerPort: 9998
                 name: tika

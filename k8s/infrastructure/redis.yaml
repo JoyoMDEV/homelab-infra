@@ -1,0 +1,142 @@
+---
+# Shared Redis for Nextcloud (cache, file locking) and Paperless (Celery
+# broker). Official image, pinned and kept current by Renovate.
+#
+# Replaced the Bitnami chart on 2026-12-16 (homelab/context-hub#89): Bitnami
+# only publishes :latest for free since 2025, so the chart ran an unpinned
+# image. The Service keeps the chart's name redis-master, which the clients
+# use (Nextcloud: k8s/argocd/applications/nextcloud.yaml, Paperless:
+# PAPERLESS_REDIS in Vault homelab/productivity/paperless-secret).
+#
+# The data is cache and queue only, there is no backup.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  namespace: infrastructure
+data:
+  redis.conf: |
+    # requirepass, written at startup from the secret
+    include /run/redis/auth.conf
+    dir /data
+    appendonly yes
+    save ""
+    maxmemory 200mb
+    maxmemory-policy allkeys-lru
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-master
+  namespace: infrastructure
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: server
+spec:
+  selector:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: server
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: infrastructure
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: server
+spec:
+  serviceName: redis-master
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/component: server
+      annotations:
+        # Restart when the config changes (bump by hand).
+        homelab/config-version: "1"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: redis:8.10.5-alpine
+          # Not the image's entrypoint (it would chown as root): the
+          # password goes into a file instead of the command line.
+          command:
+            - sh
+            - -c
+            - |
+              umask 077
+              printf 'requirepass %s\n' "$REDIS_PASSWORD" > /run/redis/auth.conf
+              exec redis-server /etc/redis/redis.conf
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-secret
+                  key: redis-password
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: [sh, -c, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 100m
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/redis
+              readOnly: true
+            - name: run
+              mountPath: /run/redis
+      volumes:
+        - name: config
+          configMap:
+            name: redis-config
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
