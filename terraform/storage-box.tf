@@ -1,7 +1,13 @@
 # The only Hetzner resource left (2026-11-27): the k3s-server, its network,
 # firewall and SSH key were deleted when the cluster moved fully on-prem
-# (context-hub#35). The Storage Box stays for now and is currently unused
-# (no offsite backup yet, context-hub#36).
+# (context-hub#35). The Storage Box holds the only offsite copy of all
+# backups: the offsite-backup CronJob writes the restic repository
+# restic-homelab here every night (context-hub#36).
+#
+# The cluster logs in with the main account's SSH key (nothing else is on
+# the box). That key can delete files but not ZFS snapshots, which only the
+# Hetzner console/API can manage, so the snapshots protect the backup
+# history against a compromised cluster (context-hub#105).
 
 # WICHTIG: ssh_keys können nach der Erstellung nicht per API geändert werden.
 # Änderungen erzwingen Resource-Replacement (= Datenverlust!).
@@ -31,11 +37,16 @@ resource "hcloud_storage_box" "main" {
     zfs_enabled          = true # kostenlose ZFS Point-in-Time Snapshots
   }
 
+  # Daily, after the offsite backup (04:30, a few minutes): at most one day
+  # of backups lost if the repository is deleted, and 10 days to notice
+  # (healthchecks.io reports a missing or broken offsite backup the next
+  # morning). Older states are in the restic repository itself.
+  # day_of_week omitted = every day (1 = Monday ... 7 = Sunday); the 0 that
+  # was here meant one snapshot per week.
   snapshot_plan = {
-    max_snapshots = 10 # ~10 Tage tägliche Snapshots
-    minute        = 30
-    hour          = 2 # 02:30 Uhr – nach dem Backup-Fenster
-    day_of_week   = 0 # täglich
+    max_snapshots = 10
+    minute        = 0
+    hour          = 5
   }
 
   lifecycle {
