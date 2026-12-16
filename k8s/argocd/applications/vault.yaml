@@ -24,7 +24,7 @@ spec:
           # ── Image ──────────────────────────────────────────────────────────
           image:
             repository: hashicorp/vault
-            tag: "1.21.4"
+            tag: "2.2.2"
             pullPolicy: IfNotPresent
 
           # ── Standalone Mode (kein HA für Homelab) ─────────────────────────
@@ -115,7 +115,7 @@ spec:
           shareProcessNamespace: true
           extraContainers:
             - name: audit-rotate
-              image: hashicorp/vault:1.21.4  # = server.image.tag
+              image: hashicorp/vault:2.2.2  # = server.image.tag
               command: ["/bin/sh", "-c"]
               args:
                 - |
