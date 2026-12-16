@@ -8,6 +8,36 @@
     update_cache: true
     cache_valid_time: 3600
 
+# Reboots and k3s restarts happen only on purpose (context-hub ADR-0008):
+# after a minipc reboot Vault stays sealed until someone unseals it.
+- name: Keep unattended-upgrades from rebooting
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52homelab-unattended-upgrades
+    content: |
+      // Managed by Ansible (role common). No automatic reboots, see
+      // context-hub homelab-infra/decisions/0008.
+      Unattended-Upgrade::Automatic-Reboot "false";
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [updates]
+
+# needrestart restarts services after library updates, without asking when
+# it runs non-interactively. On 2026-12-16 a sudo update made it restart k3s
+# at 06:18 (homelab/context-hub#93). Before the upgrade below, so this
+# playbook does not restart k3s either.
+- name: Keep needrestart from restarting k3s
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/k3s.conf
+    content: |
+      # Managed by Ansible (role common). k3s and k3s-agent are restarted
+      # on purpose only, see homelab/context-hub#93.
+      $nrconf{override_rc}{qr(^k3s)} = 0;
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [updates]
+
 - name: Upgrade all packages
   ansible.builtin.apt:
     upgrade: dist
@@ -225,6 +255,13 @@
     name: unattended-upgrades
     selection: install
 
+# mDNS on the LAN, nothing here uses it.
+- name: Remove avahi-daemon
+  ansible.builtin.apt:
+    name: avahi-daemon
+    state: absent
+  tags: [updates]
+
 - name: Copy homelab internal CA to node trust store
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../certs/homelab-ca.crt"
@@ -232,12 +269,20 @@
     mode: "0644"
   notify: Update CA certificates and restart k3s
 
-- name: Reboot if kernel was updated
+- name: Check whether a reboot is pending
   ansible.builtin.stat:
     path: /var/run/reboot-required
   register: common_reboot_required
 
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} needs a reboot. Reboot it by hand (on the
+      server, unseal Vault afterwards) or run with
+      -e common_reboot_if_required=true.
+  when: common_reboot_required.stat.exists and not common_reboot_if_required
+
 - name: Reboot server
   ansible.builtin.reboot:
-    reboot_timeout: 100
-  when: common_reboot_required.stat.exists
+    reboot_timeout: 300
+  when: common_reboot_required.stat.exists and common_reboot_if_required
