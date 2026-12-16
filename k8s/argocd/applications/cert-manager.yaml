@@ -27,6 +27,19 @@ spec:
       valuesObject:
         crds:
           enabled: true
+        # Memory requests: measured usage (2026-12-16) rounded up
+        # (homelab/context-hub#94).
+        resources:
+          requests:
+            memory: 64Mi
+        cainjector:
+          resources:
+            requests:
+              memory: 128Mi
+        webhook:
+          resources:
+            requests:
+              memory: 32Mi
         # The startupapicheck Job is a post-install Helm hook. ArgoCD runs
         # it as a PostSync hook on every sync, which only adds noise; the
         # deployments' readiness covers the same ground.
