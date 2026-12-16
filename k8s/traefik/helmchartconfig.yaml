@@ -21,6 +21,11 @@ spec:
         maxUnavailable: 1
         maxSurge: 0
     hostNetwork: true
+    # Measured usage (2026-12-16) 25-50Mi, rounded up; no limit
+    # (homelab/context-hub#94).
+    resources:
+      requests:
+        memory: 64Mi
     # Ohne ClusterFirstWithHostNet würde der Pod das Host-eigene /etc/resolv.conf
     # nutzen statt CoreDNS - Traefik braucht aber Cluster-DNS, um Backend-Services
     # per Namen zu erreichen.
