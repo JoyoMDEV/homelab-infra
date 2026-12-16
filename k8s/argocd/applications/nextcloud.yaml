@@ -181,7 +181,12 @@ spec:
                   'id'     => 'preferred_username',
                   'name'   => 'name',
                   'mail'   => 'email',
-                  'groups' => 'groups',
+                  # Client roles of the Keycloak client "nextcloud" (mapper
+                  # nextcloud_groups), not the realm groups: the role "admin"
+                  # = Nextcloud group admin, given to the Keycloak group
+                  # nextcloud-admins (context-hub#117). oidc_login sets the
+                  # user's groups to exactly this list at every login.
+                  'groups' => 'nextcloud_groups',
                 ),
                 'oidc_login_create_user'           => true,
                 'oidc_login_default_quota'         => '',
