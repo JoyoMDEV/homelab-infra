@@ -77,7 +77,7 @@ spec:
                 - name: staging
                   mountPath: /staging
             - name: k3s-datastore
-              image: keinos/sqlite3:3.53.4
+              image: keinos/sqlite3:3.55.0
               # k3s writes to the DB every few seconds (leases). .backup
               # restarts whenever another process writes and may never
               # finish; VACUUM INTO copies one read snapshot in a single
