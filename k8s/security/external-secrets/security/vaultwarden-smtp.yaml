@@ -7,7 +7,7 @@ spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
-    kind: ClusterSecretStore
+    kind: SecretStore
   target:
     # Own Secret, not the chart's: with release name "vaultwarden" the chart
     # renders a Secret called "vaultwarden" itself (Yubico/Duo/Push keys), and

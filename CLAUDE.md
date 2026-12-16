@@ -17,7 +17,7 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 
 ## Conventions
 
-**Secrets always flow through Vault.** Never put a real secret value in a `Secret`, `ConfigMap`, or Helm `values:` block. Every service instead gets an `ExternalSecret` under `k8s/security/external-secrets/<category>/<service>-secret.yaml`, pointing at a Vault path `homelab/<k8s-namespace>/<service>-secret` via the `vault` `ClusterSecretStore`. Seed the actual values into Vault with a `scripts/setup-<service>.sh` script — never inline them in the repo.
+**Secrets always flow through Vault.** Never put a real secret value in a `Secret`, `ConfigMap`, or Helm `values:` block. Every service instead gets an `ExternalSecret` under `k8s/security/external-secrets/<category>/<service>-secret.yaml`, pointing at a Vault path `homelab/<k8s-namespace>/<service>-secret` via the namespace's own `vault` `SecretStore` (`kind: SecretStore`), which can only read `homelab/<namespace>/*`. A new namespace needs an entry in `k8s/security/vault-secret-stores.yaml` and `scripts/setup-vault-eso-stores.sh`. Seed the actual values into Vault with a `scripts/setup-<service>.sh` script — never inline them in the repo.
 
 **One ArgoCD Application per service**, in `k8s/argocd/applications/<service>.yaml`: `spec.project: default`, `syncPolicy.automated: {prune: true, selfHeal: true}`, `syncOptions: [CreateNamespace=true]`. `spec.destination.namespace` is the service's k8s namespace (matches its `external-secrets` category in most cases). Always pin `targetRevision` to a real chart/tag version — never leave a placeholder.
 

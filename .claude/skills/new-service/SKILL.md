@@ -60,7 +60,7 @@ Ask the user (or infer from context) for:
      refreshInterval: 1h
      secretStoreRef:
        name: vault
-       kind: ClusterSecretStore
+       kind: SecretStore
      target:
        name: <service>-secret
        creationPolicy: Owner
@@ -72,6 +72,8 @@ Ask the user (or infer from context) for:
        # one entry per secret key
    ```
    List every secret key the ArgoCD app's `values:` references via `secretKeyRef`.
+
+   `vault` is the namespace's own `SecretStore`, which can only read `homelab/<namespace>/*`. For a **new namespace**, add it to `k8s/security/vault-secret-stores.yaml` and to `NAMESPACES` in `scripts/setup-vault-eso-stores.sh`, and tell the user to run that script (it creates the Vault role `eso-<namespace>`; the user runs Vault writes himself).
 
 3. **Bootstrap script (optional, only if secrets need seeding)** — if the service needs generated or externally-sourced secret values, create `scripts/setup-<service>.sh` following the style of an existing `scripts/setup-*.sh` script: write the actual secret values into Vault at `homelab/<category/namespace>/<service>-secret` using the Vault CLI. Never hardcode real secret values anywhere else in the repo.
 
