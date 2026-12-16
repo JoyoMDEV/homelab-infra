@@ -1,3 +1,10 @@
+# Pod Security Admission (homelab/context-hub#91): app namespaces enforce
+# "baseline" and warn/audit on "restricted". privileged only where a pod
+# needs it: forgejo (Docker-in-Docker runner), backup (hostPath to the node
+# data), homelab-dns (hostNetwork). kube-system stays unlabeled (privileged).
+#
+# Not synced by ArgoCD: apply by hand after changes,
+#   kubectl apply -f k8s/namespaces.yaml
 ---
 apiVersion: v1
 kind: Namespace
@@ -6,6 +13,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -14,6 +24,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -22,6 +35,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -30,6 +46,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -38,6 +57,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -46,6 +68,9 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -54,6 +79,9 @@ metadata:
   labels:
     managed-by: argocd
     tier: public
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 apiVersion: v1
 kind: Namespace
@@ -62,3 +90,44 @@ metadata:
   labels:
     managed-by: argocd
     homelab.local/inject-ca: "true"
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# node-data-backup reads the node data via hostPath
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: backup
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# CoreDNS with hostNetwork on port 53
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homelab-dns
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-secrets
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

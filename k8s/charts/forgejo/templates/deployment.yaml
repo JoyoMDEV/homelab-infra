@@ -17,14 +17,24 @@ spec:
       labels:
         app: forgejo
     spec:
+      # PSA "restricted" (context-hub#91). The rootless image runs as 1000.
       securityContext:
         fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       # System CA bundle + homelab CA, mounted over the image's bundle so git
       # and Go trust *.homelab.local (GitLab import, webhooks, mirrors)
       # without losing the public CAs.
       initContainers:
         - name: ca-bundle
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command:
             - sh
             - -c
@@ -43,6 +53,10 @@ spec:
         - name: forgejo
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 3000

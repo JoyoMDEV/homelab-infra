@@ -92,6 +92,25 @@ spec:
               subPath: homelab-ca.crt
               readOnly: true
 
+          # PSA "restricted" (context-hub#91). Defaults of the chart plus
+          # seccomp and no capabilities. Vault runs as uid 100 without
+          # IPC_LOCK already (no_new_privs ignores the file capability), so
+          # dropping ALL changes nothing. The StatefulSet uses OnDelete:
+          # this applies at the next Vault restart.
+          statefulSet:
+            securityContext:
+              pod:
+                runAsNonRoot: true
+                runAsUser: 100
+                runAsGroup: 1000
+                fsGroup: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+              container:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+
           # ── Audit-Log-Rotation (context-hub#71) ────────────────────────────
           # Das file-Audit-Device schreibt nach /vault/data/audit.log und
           # rotiert nicht selbst (bis 2026-12-06 auf 4 GB gewachsen). Der

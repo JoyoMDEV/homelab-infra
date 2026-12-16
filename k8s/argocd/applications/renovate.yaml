@@ -54,7 +54,16 @@ spec:
         # Keys: GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (siehe preCommand).
         existingSecret: renovate-secret
 
+        # PSA "restricted" (context-hub#91). The image runs as uid 12021.
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
         renovate:
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           # RENOVATE_NODE_ARGS wird vom Startup-Script als Array gelesen:
           # /usr/local/sbin/renovate: "${RENOVATE_NODE_ARGS[@]}"
           # → als einzelner String-Wert übergeben, bash splittet ihn automatisch

@@ -23,6 +23,22 @@ spec:
           # apply its own copy.
           kubernetesSkipCrd: true
 
+        # PSA "restricted" (context-hub#91): the chart defaults plus seccomp
+        # and no privilege escalation.
+        podSecurityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          readOnlyRootFilesystem: true
+
         # The chart defaults to busybox:stable, a floating tag.
         initImage:
           repository: busybox
