@@ -79,8 +79,28 @@ spec:
               value: sqlite3
             - name: FORGEJO__security__INSTALL_LOCK
               value: "true"
+            {{- if .Values.oidc.enabled }}
+            - name: FORGEJO__service__DISABLE_REGISTRATION
+              value: "false"
+            - name: FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION
+              value: "true"
+            - name: FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION
+              value: "true"
+            - name: FORGEJO__oauth2_client__ACCOUNT_LINKING
+              value: auto
+            - name: FORGEJO__oauth2_client__USERNAME
+              value: preferred_username
+            - name: FORGEJO_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: oidc-client-secret
+                  # Forgejo starts without it too, only the SSO login fails.
+                  optional: true
+            {{- else }}
             - name: FORGEJO__service__DISABLE_REGISTRATION
               value: "true"
+            {{- end }}
             - name: FORGEJO__actions__ENABLED
               value: "true"
             {{- with .Values.migrations }}

@@ -21,6 +21,55 @@ spec:
 
         signupsAllowed: false
 
+        # Login via Keycloak (context-hub#116). The master password stays:
+        # it encrypts the vault, SSO only replaces the account login.
+        # New accounts only through SSO with an e-mail matching Keycloak.
+        sso:
+          enabled: true
+          authority: https://auth.homelab.local/realms/homelab
+          scopes: "email profile"
+          pkce: true
+          signupsMatchEmail: true
+          existingSecret: vaultwarden-secret
+          clientId:
+            existingSecretKey: sso-client-id
+          clientSecret:
+            existingSecretKey: sso-client-secret
+
+        # Keycloak has a homelab CA certificate: CA bundle of the image plus
+        # the homelab CA (secret homelab-ca from cert-sync), via SSL_CERT_FILE.
+        initContainers:
+          - name: ca-bundle
+            image: vaultwarden/server:1.37.5-alpine
+            command:
+              - sh
+              - -c
+              - cat /etc/ssl/certs/ca-certificates.crt /homelab-ca/homelab-ca.crt > /ca-bundle/ca-certificates.crt
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+              - name: ca-bundle
+                mountPath: /ca-bundle
+              - name: homelab-ca
+                mountPath: /homelab-ca
+                readOnly: true
+        extraVolumes:
+          - name: ca-bundle
+            emptyDir: {}
+          - name: homelab-ca
+            secret:
+              secretName: homelab-ca
+        extraVolumeMounts:
+          - name: ca-bundle
+            mountPath: /ca-bundle
+            readOnly: true
+        image:
+          extraVars:
+            - key: SSL_CERT_FILE
+              value: /ca-bundle/ca-certificates.crt
+
         storage:
           data:
             name: vaultwarden-data

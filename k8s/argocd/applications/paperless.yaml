@@ -76,6 +76,13 @@ spec:
               secretKeyRef:
                 name: paperless-secret
                 key: oidc-client-secret
+          # Rights from Keycloak groups (claim "groups", context-hub#118):
+          # members of paperless-admins become superuser at login, everyone
+          # else loses it. Other Keycloak groups join Paperless groups of the
+          # same name, if those exist.
+          PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS: "true"
+          PAPERLESS_SOCIAL_ACCOUNT_SYNC_SUPERUSER_GROUP: paperless-admins
+          PAPERLESS_SOCIAL_ACCOUNT_SYNC_STAFF_GROUP: paperless-admins
 
           # ── SMTP ──────────────────────────────────────────────────────────
           PAPERLESS_EMAIL_HOST: mail.your-server.de

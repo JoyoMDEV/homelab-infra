@@ -26,6 +26,14 @@ resources:
 # default; set allowLocalNetworks: true plus allowedDomains to the source host
 # for an import from an internal service. Was opened for the GitLab move
 # (2026-11) and closed again afterwards.
+# Login via Keycloak (context-hub#115). The auth source itself lives in the
+# Forgejo database and is created by scripts/setup-forgejo-oidc.sh.
+# - registration only through OIDC, never with the local signup form
+# - existing accounts are linked by e-mail/username at the first login
+# - the client secret comes from forgejo-secret (key oidc-client-secret)
+oidc:
+  enabled: true
+
 migrations:
   allowLocalNetworks: false
   allowedDomains: ""
