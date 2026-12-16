@@ -17,6 +17,19 @@ spec:
       values: |
         replicas: 1
 
+        # PSA "restricted" (context-hub#91), chart defaults plus seccomp,
+        # no privilege escalation, no capabilities.
+        podSecurityContext:
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          runAsUser: 1000
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+
         # ── Startup Command ───────────────────────────────────────────────────
         # Ab Keycloak 25+: --hostname muss explizit gesetzt werden.
         # Ohne das schlägt die Admin-Konsole mit "somethingWentWrong" fehl

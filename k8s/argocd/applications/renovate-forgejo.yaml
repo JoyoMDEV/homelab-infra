@@ -27,7 +27,16 @@ spec:
         # to avoid github.com rate limits on lookups.
         existingSecret: renovate-forgejo-secret
 
+        # PSA "restricted" (context-hub#91). The image runs as uid 12021.
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
         renovate:
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           env:
             RENOVATE_NODE_ARGS: "--max-old-space-size=1536"
 
