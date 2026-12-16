@@ -1,0 +1,42 @@
+---
+# Vaultwarden's /admin page is not reachable through Traefik
+# (homelab/context-hub#92). The allow list only contains localhost, which
+# never is the client, so Traefik answers 403. For admin work:
+#   kubectl -n security port-forward svc/vaultwarden 8080:80
+#   open http://localhost:8080/admin
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: vaultwarden-admin-block
+  namespace: security
+spec:
+  ipAllowList:
+    sourceRange:
+      - 127.0.0.1/32
+---
+# More specific path than the chart's "/" Ingress, so Traefik routes /admin
+# here.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vaultwarden-admin-block
+  namespace: security
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: security-vaultwarden-admin-block@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - vault.homelab.local
+      secretName: homelab-wildcard-tls
+  rules:
+    - host: vault.homelab.local
+      http:
+        paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: vaultwarden
+                port:
+                  number: 80

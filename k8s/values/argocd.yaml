@@ -72,6 +72,9 @@ configs:
 
   cm:
     users.anonymous.enabled: "false"
+    # Login only via Keycloak (context-hub#92). Break-glass when Keycloak is
+    # down: kubectl, or the argocd CLI with --core.
+    admin.enabled: "false"
     timeout.reconciliation: 180s
     url: https://argocd.homelab.local
 
@@ -121,5 +124,6 @@ configs:
   rbac:
     policy.csv: |
       g, argocd-admins, role:admin
-    policy.default: role:readonly
+    # No rights for users outside argocd-admins (context-hub#92).
+    policy.default: ""
     scopes: '[groups]'
