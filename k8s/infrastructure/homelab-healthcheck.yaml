@@ -98,17 +98,18 @@ spec:
                   # age in seconds of an ISO timestamp, empty input -> empty
                   age() { [ -n "$1" ] && jq -nr --arg t "$1" '(now - ($t | fromdateiso8601)) | floor'; }
 
-                  # report_age <slug> <timestamp> <what>
+                  # report_age <slug> <timestamp> <what> [max age in s, default MAX_AGE]
                   report_age() {
                     a=$(age "$2")
                     if [ -z "$a" ]; then report "$1" fail "$3: no successful run recorded"
-                    elif [ "$a" -gt "$MAX_AGE" ]; then report "$1" fail "$3: last success $2 ($((a / 3600)) h ago)"
+                    elif [ "$a" -gt "${4:-$MAX_AGE}" ]; then report "$1" fail "$3: last success $2 ($((a / 3600)) h ago)"
                     else report "$1" ok "$3: last success $2"
                     fi
                   }
 
+                  # cronjob <namespace> <name> <slug> [max age in s]
                   cronjob() {
-                    report_age "$3" "$(kubectl -n "$1" get cronjob "$2" -o jsonpath='{.status.lastSuccessfulTime}')" "cronjob $1/$2"
+                    report_age "$3" "$(kubectl -n "$1" get cronjob "$2" -o jsonpath='{.status.lastSuccessfulTime}')" "cronjob $1/$2" "${4:-}"
                   }
 
                   # The job ran, so the API server and a node are alive.
@@ -130,6 +131,8 @@ spec:
                   cronjob forgejo forgejo-backup backup-forgejo
                   cronjob automation renovate renovate
                   cronjob kube-system cert-sync cert-sync
+                  # Weekly (Sunday), so 8 days.
+                  cronjob backup backup-read-check backup-read-check $((8 * 24 * 3600))
 
                   # Velero: newest backup must be Completed and recent.
                   v=$(kubectl -n backup get backups.velero.io -o json \
