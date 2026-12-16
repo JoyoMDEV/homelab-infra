@@ -95,6 +95,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secretName }}
                   key: oidc-client-secret
+                  # Forgejo starts without it too, only the SSO login fails.
+                  optional: true
             {{- else }}
             - name: FORGEJO__service__DISABLE_REGISTRATION
               value: "true"
