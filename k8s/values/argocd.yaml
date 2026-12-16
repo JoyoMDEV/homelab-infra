@@ -68,6 +68,12 @@ configs:
       requestedIDTokenClaims:
         groups:
           essential: true
+      # Refresh the ID token in the background with Keycloak's refresh token
+      # once less than 2m of its 5m lifetime is left (Argo CD >= 3.3).
+      # Without this the UI session ends when the ID token expires. How long
+      # refreshing works is set by the realm's SSO session idle/max timeouts
+      # (tofu: keycloak/realm.tf).
+      refreshTokenThreshold: 2m
 
     resource.customizations.health.argoproj.io_Application: |
       hs = {}
