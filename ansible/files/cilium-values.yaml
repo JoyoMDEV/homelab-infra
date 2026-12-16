@@ -31,14 +31,45 @@ ipam:
 kubeProxyReplacement: false
 cni:
   exclusive: true
+# Memory requests: measured usage (2026-12-16) rounded up, no limits
+# (homelab/context-hub#94). The agent used 460Mi on the minipc, 200Mi on
+# the Pi.
+resources:
+  requests:
+    memory: 256Mi
+# One agent at a time (chart default: 2, i.e. both nodes at once).
+updateStrategy:
+  rollingUpdate:
+    maxUnavailable: 1
+envoy:
+  resources:
+    requests:
+      memory: 32Mi
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
 operator:
   replicas: 1
+  resources:
+    requests:
+      memory: 64Mi
 hubble:
   enabled: true
   relay:
     enabled: true
+    resources:
+      requests:
+        memory: 32Mi
   ui:
     enabled: true
+    backend:
+      resources:
+        requests:
+          memory: 32Mi
+    frontend:
+      resources:
+        requests:
+          memory: 16Mi
   export:
     static:
       enabled: true
