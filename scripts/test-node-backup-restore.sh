@@ -12,6 +12,8 @@ set -euo pipefail
 #     wiederherstellt. Die echten Daten werden NICHT beruehrt.
 #  2. Prueft die wiederhergestellte Vaultwarden-DB mit PRAGMA integrity_check
 #     und dass Vault-, Paperless- und Nextcloud-Daten enthalten sind.
+#     Prueft die k3s-Datenbank (integrity_check, Secrets verschluesselt) und
+#     dass Schluessel, CA und Token dabei sind (context-hub#103).
 #  3. Loescht den Job wieder.
 #
 #  USAGE:
@@ -83,7 +85,18 @@ spec:
               [ -d "\$S/productivity_paperless-paperless-ngx-media" ] || fail "paperless media missing"
               [ -d "\$S/productivity_nextcloud-nextcloud" ] || fail "nextcloud missing"
               [ -f "\$S/security_vaultwarden-data-vaultwarden-0/rsa_key.pem" ] || fail "vaultwarden rsa_key missing"
-              echo "RESTORE OK: vaultwarden integrity ok, \$n user(s); vault, paperless, nextcloud present"
+              K=/restore/staging/k3s
+              r=\$(sqlite3 "\$K/state.db" 'PRAGMA integrity_check;') || fail "k3s db not readable"
+              [ "\$r" = ok ] || fail "k3s integrity_check: \$r"
+              q="SELECT count(*) FROM kine WHERE deleted=0 AND name LIKE '/registry/secrets/%'"
+              total=\$(sqlite3 "\$K/state.db" "\$q")
+              enc=\$(sqlite3 "\$K/state.db" "\$q AND substr(value,1,15)=CAST('k8s:enc:aescbc:' AS BLOB)")
+              [ "\$total" -ge 1 ] || fail "k3s db has no secrets"
+              [ "\$enc" = "\$total" ] || fail "k3s db: only \$enc of \$total secrets encrypted"
+              [ -f "\$K/cred/encryption-config.json" ] || fail "k3s encryption key missing"
+              [ -f "\$K/tls/server-ca.key" ] || fail "k3s CA key missing"
+              [ -s "\$K/token" ] || fail "k3s token missing"
+              echo "RESTORE OK: vaultwarden integrity ok, \$n user(s); vault, paperless, nextcloud present; k3s db ok, \$total secrets encrypted, key/CA/token present"
           volumeMounts:
             - {name: restore, mountPath: /restore}
       volumes:
