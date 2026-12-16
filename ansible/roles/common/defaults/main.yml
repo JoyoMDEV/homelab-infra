@@ -14,3 +14,7 @@ common_ssh_lan_cidrs: []
 # Pod network (Cilium cluster-pool), allowed to reach the host itself.
 # Empty = no rule (hosts without k3s).
 common_pod_cidr: 10.42.0.0/16
+
+# Reboot when /var/run/reboot-required exists. Off by default: a reboot of
+# the server seals Vault (context-hub ADR-0008).
+common_reboot_if_required: false

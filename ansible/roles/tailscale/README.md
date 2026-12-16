@@ -8,6 +8,7 @@ Installs and authenticates Tailscale on each host to form the Tailscale mesh VPN
 - Installs the `tailscale` package
 - Enables and starts `tailscaled`
 - Authenticates the host with `tailscale up` using the provided auth key
+- Turns on Tailscale's own auto-update (`tailscale set --auto-update`); its apt repo is not in the unattended-upgrades origins
 - On workers: accepts Tailscale DNS
 - Opens the `tailscale0` interface in UFW
 - Installs `tailscale-no-podcidr.service`, which drops Tailscale traffic to the k3s pod CIDR in the iptables `raw` table. Without it Tailscale picks another node's `cilium_host` address as a direct path, which loops back through Tailscale and causes ~6 s outages every ~69 s. It sits in `raw` because ufw accepts ESTABLISHED traffic before any filter rule.

@@ -53,6 +53,21 @@
     --hostname={{ inventory_hostname }}
   when: "'Logged out' in tailscale_status.stdout or tailscale_status.rc != 0"
 
+- name: Read Tailscale preferences
+  ansible.builtin.command: tailscale debug prefs
+  register: tailscale_prefs
+  changed_when: false
+  check_mode: false
+  tags: [updates]
+
+# Tailscale updates itself through apt. Its repo is not in the
+# unattended-upgrades origins, so without this it would never update.
+- name: Let Tailscale update itself
+  ansible.builtin.command: tailscale set --auto-update=true
+  changed_when: true
+  when: not ((tailscale_prefs.stdout | from_json).AutoUpdate.Apply | default(false))
+  tags: [updates]
+
 - name: Get Tailscale IP
   ansible.builtin.command: tailscale ip -4
   register: tailscale_ip
