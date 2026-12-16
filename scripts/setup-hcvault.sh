@@ -12,7 +12,7 @@ set -euo pipefail
 #  4. Audit Log aktivieren
 #  5. Keycloak OIDC Auth Method konfigurieren
 #  6. Kubernetes Auth Method aktivieren
-#  7. Policies anlegen (admin, reader)
+#  7. Policy admin anlegen (Namespace-Policies: setup-vault-eso-stores.sh)
 #  8. KV Secrets Engine aktivieren (kv-v2)
 #  9. Erstes Test-Secret anlegen
 #
@@ -257,34 +257,10 @@ write_policy "admin" 'path "*" {
 }'
 success "Policy 'admin' angelegt."
 
-# Reader Policy: Lesezugriff auf secret/ (für ESO und Pods)
-write_policy "reader" 'path "secret/data/*" {
-  capabilities = ["read"]
-}
-path "secret/metadata/*" {
-  capabilities = ["list", "read"]
-}
-path "auth/token/renew-self" {
-  capabilities = ["update"]
-}
-path "auth/token/lookup-self" {
-  capabilities = ["read"]
-}'
-success "Policy 'reader' angelegt."
-
-# Namespace-spezifische Policies
-for NS in forgejo auth productivity security automation infrastructure; do
-  write_policy "ns-${NS}" "path \"secret/data/homelab/${NS}/*\" {
-  capabilities = [\"read\"]
-}
-path \"secret/metadata/homelab/${NS}/*\" {
-  capabilities = [\"list\", \"read\"]
-}
-path \"auth/token/renew-self\" {
-  capabilities = [\"update\"]
-}"
-  success "Policy 'ns-${NS}' angelegt."
-done
+# Keine "reader"-Policy (ganz secret/ lesen) mehr. Die Policies
+# ns-<namespace> und die Kubernetes-Auth-Rollen eso-<namespace> für die
+# SecretStores legt scripts/setup-vault-eso-stores.sh an
+# (homelab/context-hub#92).
 
 # ─── Step 7: Kubernetes Auth Method aktivieren ───────────────────────────────
 info "Schritt 7/9: Kubernetes Auth Method aktivieren..."
@@ -317,28 +293,13 @@ vault_exec write auth/kubernetes/config \
 
 success "Kubernetes Auth konfiguriert."
 
-# Hinweis: Es gibt bewusst KEINE generischen "auth/kubernetes/role/<namespace>"
-# Rollen mit bound_service_account_names="*" mehr. Die frühere Variante band
-# zusätzlich die "reader"-Policy (Lesezugriff auf secret/data/* - ganz Vault)
-# an jede Namespace-Rolle, wodurch jeder Pod in einem der Namespaces effektiv
-# ganz Vault lesen konnte - die "ns-<namespace>"-Policy-Scoping war dadurch
-# wirkungslos. Kein Workload authentifiziert sich aktuell über diese Rollen
-# (kein Vault Agent Injector, kein "vault write auth/kubernetes/login" im
-# Repo) - Secrets laufen ausschließlich über den External Secrets Operator,
-# der seine eigene, eng gescopte "external-secrets"-Rolle unten nutzt.
-# Falls künftig ein Pod sich direkt per Kubernetes-Auth authentifizieren
-# soll, dafür eine eigene Rolle mit einem konkreten ServiceAccount-Namen
-# (kein "*") und ausschließlich der passenden "ns-<namespace>"-Policy
-# anlegen - nicht "reader" beimischen.
-
-# Spezielle Rolle für External Secrets Operator
-vault_exec write auth/kubernetes/role/external-secrets \
-  bound_service_account_names="external-secrets" \
-  bound_service_account_namespaces="external-secrets" \
-  policies="reader" \
-  ttl=1h \
-  2>/dev/null || true
-success "Kubernetes Role 'external-secrets' angelegt."
+# Keine Rolle hier: External Secrets meldet sich pro Namespace über die
+# SecretStores an (Rollen eso-<namespace>, nur die Policy ns-<namespace>),
+# angelegt von scripts/setup-vault-eso-stores.sh. Die frühere Rolle
+# "external-secrets" mit der "reader"-Policy konnte ganz Vault lesen.
+# Falls künftig ein Pod sich direkt per Kubernetes-Auth anmelden soll: eigene
+# Rolle mit konkretem ServiceAccount-Namen (kein "*") und nur der passenden
+# ns-<namespace>-Policy.
 
 # ─── Step 8: Keycloak OIDC Auth konfigurieren ────────────────────────────────
 info "Schritt 8/9: Keycloak OIDC Auth Method konfigurieren..."
@@ -372,15 +333,9 @@ if [[ -n "${OIDC_SECRET}" ]]; then
     default_role="homelab-user" \
     oidc_discovery_ca_pem=@/usr/local/share/ca-certificates/homelab-ca.crt
 
-  # Default Role: alle eingeloggten Keycloak-User → reader
-  vault_exec write auth/oidc/role/homelab-user \
-    bound_audiences="vault" \
-    allowed_redirect_uris="https://hcvault.homelab.local/ui/vault/auth/oidc/oidc/callback" \
-    allowed_redirect_uris="https://hcvault.homelab.local/oidc/callback" \
-    user_claim="preferred_username" \
-    groups_claim="groups" \
-    policies="reader" \
-    ttl=8h
+  # Die Default-Rolle "homelab-user" (nur homelab-admins, Policy default)
+  # legt scripts/setup-vault-eso-stores.sh an. Die frühere Variante gab jedem
+  # Keycloak-User die "reader"-Policy.
 
   # Admin Role: Keycloak-Gruppe homelab-admins → admin Policy
   # bound_claims muss als JSON-Datei übergeben werden (vault write akzeptiert
@@ -467,6 +422,9 @@ echo "     git add k8s/argocd/applications/external-secrets.yaml"
 echo "     git commit -m 'feat: add External Secrets Operator'"
 echo "     git push"
 echo ""
-echo "  3. Vollständiges Runbook:"
+echo "  3. SecretStore-Rollen und OIDC-Default-Rolle:"
+echo "     ./scripts/setup-vault-eso-stores.sh"
+echo ""
+echo "  4. Vollständiges Runbook:"
 echo "     docs/vault-setup.md"
 echo "============================================"

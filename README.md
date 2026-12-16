@@ -186,7 +186,7 @@ never committed to Git - see "Secrets Management" below.
 | App | Namespace | What it is |
 |-----|-----------|------------|
 | `external-secrets` | external-secrets | External Secrets Operator |
-| `security-manifests` | security | Network policies, ExternalSecrets, Vault ClusterSecretStore |
+| `security-manifests` | security | Network policies, ExternalSecrets, Vault SecretStores (one per namespace) |
 | `infrastructure` | infrastructure | Postgres cluster, cert-sync CronJob, wildcard cert |
 | `redis` | infrastructure | Shared Redis cache |
 | `garage` | infrastructure | S3-compatible object storage (Velero, CNPG backups, runner cache) |

@@ -21,7 +21,7 @@ Zentrales Secret Management für das Homelab: HashiCorp Vault mit Keycloak OIDC-
 3. [Keycloak Client anlegen](#3-keycloak-client-anlegen)
 4. [Vault initialisieren](#4-vault-initialisieren)
 5. [External Secrets Operator deployen](#5-external-secrets-operator-deployen)
-6. [ClusterSecretStore einrichten](#6-clustersecretstore-einrichten)
+6. [SecretStores einrichten](#6-secretstores-einrichten)
 7. [Secrets aus Vault verwenden](#7-secrets-aus-vault-verwenden)
 8. [Bestehende Secrets migrieren](#8-bestehende-secrets-migrieren)
 9. [Verifikation](#9-verifikation)
@@ -52,7 +52,7 @@ Vault (hcvault.homelab.local)
           └── test/            ← Demo + Recovery-Tests
 
 External Secrets Operator (Namespace: external-secrets)
-  └── ClusterSecretStore 'vault'
+  └── SecretStore 'vault' in Namespace X (Vault-Rolle eso-X, nur homelab/X/*)
       └── ExternalSecret in Namespace X
             └── Kubernetes Secret in Namespace X (synct stündlich)
 ```
@@ -219,22 +219,32 @@ kubectl get pods -n external-secrets
 
 ---
 
-## 6. ClusterSecretStore einrichten
+## 6. SecretStores einrichten
+
+Jeder Namespace mit ExternalSecrets hat einen eigenen `SecretStore` `vault`
+(`k8s/security/vault-secret-stores.yaml`, synct ArgoCD). Er meldet sich mit
+dem ServiceAccount `vault-eso` und der Vault-Rolle `eso-<namespace>` an, die
+nur `secret/homelab/<namespace>/*` lesen darf (homelab/context-hub#92). Die
+Vault-Seite legt ein Skript an (fragt nach einem Admin-Token):
 
 ```bash
-kubectl apply -f k8s/security/vault-cluster-secret-store.yaml
+./scripts/setup-vault-eso-stores.sh
 ```
 
 Store-Status prüfen:
 
 ```bash
-kubectl get clustersecretstore vault
-# NAME    AGE   STATUS   CAPABILITIES   READY
-# vault   1m    Valid    ReadWrite      True
+kubectl get secretstore -A
+# NAMESPACE   NAME    AGE   STATUS   CAPABILITIES   READY
+# auth        vault   1m    Valid    ReadWrite      True
 ```
 
-> Falls `STATUS: Invalid`: Vault nicht erreichbar oder Kubernetes Auth falsch konfiguriert.
-> Prüfe: `kubectl describe clustersecretstore vault`
+> Falls `STATUS: Invalid`: Vault sealed/nicht erreichbar, oder die Rolle `eso-<namespace>` fehlt.
+> Prüfe: `kubectl -n <namespace> describe secretstore vault`
+
+Neuer Namespace: in `k8s/security/vault-secret-stores.yaml` und in
+`NAMESPACES` von `scripts/setup-vault-eso-stores.sh` eintragen, Skript erneut
+ausführen.
 
 ---
 
@@ -266,7 +276,7 @@ spec:
   refreshInterval: 1h
   secretStoreRef:
     name: vault
-    kind: ClusterSecretStore
+    kind: SecretStore
   target:
     name: gitlab-oidc-secret          # Name des erzeugten Kubernetes Secrets
     creationPolicy: Owner
@@ -405,16 +415,16 @@ Vault muss nach jedem Neustart manuell unsealt werden (Standardverhalten bei fil
 
 **Auto-Unseal (optional):** Vault unterstützt Auto-Unseal via Transit Secret Engine (Vault selbst), AWS KMS, Azure Key Vault etc. Für Homelab unnötig komplex – manuelles Unsealen reicht.
 
-### ClusterSecretStore: "Invalid"
+### SecretStore: "Invalid"
 
 ```bash
-kubectl describe clustersecretstore vault
+kubectl -n <namespace> describe secretstore vault
 ```
 
 Typische Ursachen:
 - Vault Pod sealed → unsealen
-- Kubernetes Auth Role `external-secrets` nicht angelegt → `setup-hcvault.sh --skip-init`
-- ESO ServiceAccount Name falsch
+- Kubernetes Auth Role `eso-<namespace>` nicht angelegt → `./scripts/setup-vault-eso-stores.sh`
+- ExternalSecret liest einen Pfad außerhalb von `homelab/<namespace>/` → 403 von Vault
 
 ### ExternalSecret synct nicht
 
