@@ -56,6 +56,17 @@ spec:
     # Internet: images, npm, actions from data.forgejo.org, Pulumi/Azure.
     - toEntities:
         - world
+  # "world" also covers the tailnet (100.64.0.0/10): the Mac, phones, other
+  # devices. CIDR rules do not match node addresses (those are host and
+  # remote-node), so Forgejo via Traefik keeps working (context-hub#88).
+  #
+  # Not restricted: other *.homelab.local apps behind the same Traefik
+  # port 443. Cilium's TLS SNI rule (serverNames) does not work towards
+  # host/remote-node, every connection was dropped (tested 2026-12-16,
+  # Cilium 1.20.5).
+  egressDeny:
+    - toCIDR:
+        - 100.64.0.0/10
 
 ---
 # ── Backup job: only DNS and Garage ──────────────────────────────────────
