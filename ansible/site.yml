@@ -1,8 +1,10 @@
 ---
+# Role tags allow running single roles, e.g. common and tailscale without
+# k3s during a bare-metal restore (context-hub runbook bare-metal-restore).
 - name: Setup k3s server (minipc)
   hosts: server
   become: true
   roles:
-    - common
-    - tailscale
-    - k3s_server
+    - {role: common, tags: [common]}
+    - {role: tailscale, tags: [tailscale]}
+    - {role: k3s_server, tags: [k3s_server]}
