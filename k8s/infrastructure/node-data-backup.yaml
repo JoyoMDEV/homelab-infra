@@ -1,6 +1,7 @@
 ---
 # Daily backup of the data volumes on the minipc that nothing else covers
-# (context-hub#64): Vault, Vaultwarden, Paperless and Nextcloud.
+# (context-hub#64): Vault, Vaultwarden, Paperless and Nextcloud, plus the
+# k3s datastore (context-hub#103).
 #
 # Why not Velero: these PVs are hostPath PVs (created by hand when the data
 # moved to the minipc on 2026-11-27), and Velero's file system backup does
@@ -12,6 +13,12 @@
 #
 #   1. sqlite3 .backup makes a consistent copy of the Vaultwarden DB while
 #      Vaultwarden keeps running (WAL mode: a plain file copy can be torn).
+#      The k3s datastore gets VACUUM INTO instead (see k3s-datastore below),
+#      together with the files a restore needs: the Secrets encryption key
+#      (cred/), the cluster CA (tls/) and the server token. Since
+#      context-hub#87 the datastore is useless without the key and token.
+#      The restic password therefore opens the whole cluster; keep it
+#      offline (KeePassXC break-glass DB), not only in Vault.
 #   2. restic backs the data directories and that copy up to the Garage
 #      bucket node-backups. Retention 7 daily / 4 weekly / 6 monthly.
 #   3. The offsite-backup CronJob (04:30) copies the bucket to the Storage Box.
@@ -67,6 +74,43 @@ spec:
               volumeMounts:
                 - name: vaultwarden
                   mountPath: /vaultwarden
+                - name: staging
+                  mountPath: /staging
+            - name: k3s-datastore
+              image: keinos/sqlite3:3.53.4
+              # k3s writes to the DB every few seconds (leases). .backup
+              # restarts whenever another process writes and may never
+              # finish; VACUUM INTO copies one read snapshot in a single
+              # transaction and does not block k3s (WAL mode). root and a
+              # writable db/ mount: SQLite needs the -shm file even to read.
+              # The rest of server/ is mounted read-only.
+              securityContext:
+                runAsUser: 0
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  K=/staging/k3s
+                  mkdir -p "$K"
+                  sqlite3 /k3s/db/state.db "VACUUM INTO '$K/state.db'"
+                  r=$(sqlite3 "$K/state.db" 'PRAGMA integrity_check;')
+                  [ "$r" = ok ] || { echo "integrity_check failed: $r"; exit 1; }
+                  cp -a /k3s/cred /k3s/tls /k3s/token "$K/"
+                  chmod -R go-rwx "$K"
+                  ls -l "$K"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: k3s-server
+                  mountPath: /k3s
+                  readOnly: true
+                - name: k3s-db
+                  mountPath: /k3s/db
                 - name: staging
                   mountPath: /staging
           containers:
@@ -138,6 +182,14 @@ spec:
             - name: vaultwarden
               hostPath:
                 path: /var/lib/rancher/k3s/storage/security_vaultwarden-data-vaultwarden-0
+                type: Directory
+            - name: k3s-server
+              hostPath:
+                path: /var/lib/rancher/k3s/server
+                type: Directory
+            - name: k3s-db
+              hostPath:
+                path: /var/lib/rancher/k3s/server/db
                 type: Directory
             - name: staging
               emptyDir: {}
