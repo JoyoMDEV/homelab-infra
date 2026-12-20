@@ -112,7 +112,7 @@ spec:
               # bitnami/kubectl pinned by digest: Bitnami only publishes
               # 'latest', so Renovate could never update it
               # (homelab/context-hub#89).
-              image: alpine/k8s:1.37.4
+              image: alpine/k8s:1.38.0
               command:
                 - /bin/sh
                 - -c
