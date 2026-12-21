@@ -30,6 +30,21 @@ spec:
     initdb:
       database: homelab
       owner: homelab
+  # Disaster recovery (empty data directory, cluster lost): delete the
+  # Cluster and recreate it with this instead of initdb, plus the
+  # externalClusters block below, and archive WAL under a new serverName in
+  # plugins (homelab-pg-2): CNPG refuses to archive into an archive that
+  # already holds WAL of the same server. Tested 2026-12-21 (context-hub#104,
+  # runbook homelab-infra/runbooks/bare-metal-restore.md, step 7).
+  #   recovery:
+  #     source: homelab-pg-backup
+  # externalClusters:
+  #   - name: homelab-pg-backup
+  #     plugin:
+  #       name: barman-cloud.cloudnative-pg.io
+  #       parameters:
+  #         barmanObjectName: garage-store
+  #         serverName: homelab-pg
 
   # ── Backup via Barman + Garage ─────────────────────────────────────────────
   # Backups and WAL archiving through the Barman Cloud plugin (ObjectStore
