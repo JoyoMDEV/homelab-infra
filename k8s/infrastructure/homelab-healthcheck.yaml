@@ -131,6 +131,16 @@ spec:
                   ignored=""; [ -n "${HC_IGNORE_NODES:-}" ] && ignored=" (ignored: $HC_IGNORE_NODES)"
                   if [ -z "$notready" ]; then report nodes ok "all nodes Ready$ignored"; else report nodes fail "not Ready: $notready"; fi
 
+                  # DiskPressure: kubelet sets it when free space drops below its
+                  # eviction threshold. Late, but local-path volumes (Overleaf)
+                  # have no size limit and share the SSD with Vault, Postgres and
+                  # Forgejo (context-hub#127).
+                  full=$(kubectl get nodes -o json | jq -r '
+                    [.items[]
+                     | select(any(.status.conditions[]; .type == "DiskPressure" and .status == "True"))
+                     | .metadata.name] | join(" ")')
+                  if [ -z "$full" ]; then report disk ok "no node with DiskPressure"; else report disk fail "DiskPressure: $full"; fi
+
                   cronjob backup node-data-backup backup-node-data
                   cronjob backup offsite-backup backup-offsite
                   cronjob forgejo forgejo-backup backup-forgejo
