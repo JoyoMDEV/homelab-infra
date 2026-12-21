@@ -110,7 +110,7 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "Never automerge core infrastructure and data stores, even for patches. argo-cd: a broken self-update cannot be healed by ArgoCD itself. external-secrets, velero, traefik, renovate: secrets, backups, ingress and the updater itself (context-hub#86). paperless-ngx, sharelatex: apps with their own data migrations (context-hub#89)",
+      "description": "Never automerge core infrastructure and data stores, even for patches. argo-cd: a broken self-update cannot be healed by ArgoCD itself. external-secrets, velero, traefik, renovate: secrets, backups, ingress and the updater itself (context-hub#86). paperless-ngx, overleaf: apps with their own data migrations (context-hub#89)",
       "matchPackageNames": [
         "cilium",
         "k3s-io/k3s",
@@ -123,7 +123,7 @@
         "redis",
         "mongo",
         "ghcr.io/paperless-ngx/paperless-ngx",
-        "sharelatex/sharelatex",
+        "overleafcep/sharelatex",
         "argo-cd",
         "cert-manager",
         "plugin-barman-cloud",
@@ -137,6 +137,11 @@
         "/^(ghcr\\.io/)?renovatebot/renovate$/"
       ],
       "automerge": false
+    },
+    {
+      "description": "Overleaf Extended CE tags are <upstream version>-ext-v<fork major>.<fork minor> (6.3.4-ext-v5.2). Docker versioning would treat the -ext-v suffix as a compatibility marker and never offer a new fork release on the same upstream version (context-hub#119)",
+      "matchPackageNames": ["overleafcep/sharelatex"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ext-v(?<build>\\d+)\\.(?<revision>\\d+)$"
     },
     {
       "description": "Versions in scripts and Ansible are not rolled out by ArgoCD: the PR is a reminder to run the script/playbook, never automerge",
