@@ -27,8 +27,9 @@ spec:
     - {}
 
 ---
-# ── Overleaf: Egress eigene Mongo/Redis, DNS, UND Internet (bewusst
-#    erlaubt - LaTeX-Paket-Nachladen), aber NICHT der restliche Cluster
+# ── Overleaf: Egress eigene Mongo/Redis, DNS, Traefik (Keycloak-Login)
+#    UND Internet (bewusst erlaubt - LaTeX-Paket-Nachladen), aber NICHT
+#    der restliche Cluster
 #    ("world"-Entity schließt Cluster-interne Ziele aus, genau die richtige
 #    Grenze hier). Ingress unbeschränkt: das interne Traefik (kube-system)
 #    muss Overleaf erreichen, Erreichbarkeit von außen nur über Tailscale. ──
@@ -71,6 +72,16 @@ spec:
               protocol: TCP
     - toEntities:
         - world
+    # Keycloak for the SSO login (token, userinfo): auth.homelab.local
+    # resolves to the Traefik ClusterIP, and Traefik runs with hostNetwork,
+    # so Cilium sees the node itself (host) or the other node (remote-node).
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
 
 ---
 # ── Mongo: nur von Overleaf, dem Init-Job und dem nächtlichen Backup

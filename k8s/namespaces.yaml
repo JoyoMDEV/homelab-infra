@@ -78,6 +78,7 @@ metadata:
   name: overleaf
   labels:
     managed-by: argocd
+    homelab.local/inject-ca: "true"
     tier: public
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/warn: restricted

@@ -28,6 +28,9 @@ spec:
       labels:
         app: overleaf
     spec:
+      # No Kubernetes API access: compiles run inside this container and
+      # LaTeX can read any file www-data can (context-hub#127).
+      automountServiceAccountToken: false
       initContainers:
         - name: wait-for-mongo
           image: busybox:1.38
@@ -43,9 +46,13 @@ spec:
             - until nc -z overleaf-redis 6379; do echo waiting for redis; sleep 2; done
       containers:
         - name: overleaf
-          # Pinned (was latest, same image on 2026-12-16). Major updates need
-          # the Overleaf upgrade notes (data migrations).
-          image: sharelatex/sharelatex:6.3.4
+          # Overleaf Extended CE (github.com/yu-i-i/overleaf-cep): CE plus
+          # OIDC login, among others (context-hub#119). Prebuilt image by the
+          # fork's maintainer, linked from the fork's wiki. The tag follows
+          # upstream (<overleaf version>-ext-v<fork version>); the digest
+          # keeps a re-pushed tag from reaching the cluster unnoticed.
+          # Major updates need the Overleaf upgrade notes (data migrations).
+          image: overleafcep/sharelatex:6.3.4-ext-v5.2@sha256:c99a074842d5e14c5029d4c557489a88e74bd7aefb77748c1e30e0f8182adcb6
           ports:
             - containerPort: 80
           env:
@@ -72,9 +79,57 @@ spec:
                 secretKeyRef:
                   name: overleaf-secrets
                   key: invite-token-secret
+            # ── Login via Keycloak (Extended CE OIDC module) ──────────────
+            # Adds a "log in with Keycloak" button; the local password login
+            # stays (break-glass). An existing account is linked on its first
+            # SSO login when its primary e-mail equals the Keycloak e-mail.
+            # The module does no discovery, so all endpoints are listed.
+            - name: EXTERNAL_AUTH
+              value: "oidc"
+            # Stored in users.thirdPartyIdentifiers: do not change later.
+            - name: OVERLEAF_OIDC_PROVIDER_ID
+              value: "keycloak"
+            - name: OVERLEAF_OIDC_PROVIDER_NAME
+              value: "Keycloak"
+            - name: OVERLEAF_OIDC_IDENTITY_SERVICE_NAME
+              value: "Mit Keycloak anmelden"
+            - name: OVERLEAF_OIDC_ISSUER
+              value: "https://auth.homelab.local/realms/homelab"
+            - name: OVERLEAF_OIDC_AUTHORIZATION_URL
+              value: "https://auth.homelab.local/realms/homelab/protocol/openid-connect/auth"
+            - name: OVERLEAF_OIDC_TOKEN_URL
+              value: "https://auth.homelab.local/realms/homelab/protocol/openid-connect/token"
+            - name: OVERLEAF_OIDC_USER_INFO_URL
+              value: "https://auth.homelab.local/realms/homelab/protocol/openid-connect/userinfo"
+            - name: OVERLEAF_OIDC_LOGOUT_URL
+              value: "https://auth.homelab.local/realms/homelab/protocol/openid-connect/logout"
+            - name: OVERLEAF_OIDC_CLIENT_ID
+              value: "overleaf"
+            - name: OVERLEAF_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: overleaf-secrets
+                  key: oidc-client-secret
+            - name: OVERLEAF_OIDC_UPDATE_USER_DETAILS_ON_LOGIN
+              value: "true"
+            # Admin right from Keycloak (ADR-0010), set again at every SSO
+            # login. The module compares one claim with === to a string, so
+            # not the groups array: the client role "admin" (given to the
+            # group overleaf-admins) arrives single-valued as overleaf_role.
+            - name: OVERLEAF_OIDC_IS_ADMIN_FIELD
+              value: "overleaf_role"
+            - name: OVERLEAF_OIDC_IS_ADMIN_FIELD_VALUE
+              value: "admin"
+            # Token and userinfo calls go server-side to auth.homelab.local
+            # (Traefik, homelab CA). Node appends this file to its CA store.
+            - name: NODE_EXTRA_CA_CERTS
+              value: /homelab-ca/homelab-ca.crt
           volumeMounts:
             - name: data
               mountPath: /var/lib/overleaf
+            - name: homelab-ca
+              mountPath: /homelab-ca
+              readOnly: true
           resources:
             requests:
               cpu: 500m
@@ -92,6 +147,13 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: overleaf-data
+        # Copied into namespaces labelled homelab.local/inject-ca=true by
+        # the cert-sync CronJob. Optional: without it Overleaf still starts
+        # (Node only warns), only the SSO login fails.
+        - name: homelab-ca
+          secret:
+            secretName: homelab-ca
+            optional: true
 ---
 apiVersion: v1
 kind: Service
