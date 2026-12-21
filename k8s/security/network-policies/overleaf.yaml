@@ -73,7 +73,8 @@ spec:
         - world
 
 ---
-# ── Mongo: nur von Overleaf selbst erreichbar, keine Egress außer DNS. ────
+# ── Mongo: nur von Overleaf, dem Init-Job und dem nächtlichen Backup
+#    erreichbar, keine Egress außer DNS. ──
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -92,6 +93,11 @@ spec:
         # this entry mongo dropped it at ingress and the Job hung forever.
         - matchLabels:
             job-name: overleaf-mongo-init-replicaset
+        # Nightly mongodump by the node-data-backup CronJob
+        # (k8s/infrastructure/node-data-backup.yaml).
+        - matchLabels:
+            io.kubernetes.pod.namespace: backup
+            app: node-data-backup
   egress:
     - toEndpoints:
         - matchLabels:

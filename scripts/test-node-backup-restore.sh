@@ -12,6 +12,8 @@ set -euo pipefail
 #     wiederherstellt. Die echten Daten werden NICHT beruehrt.
 #  2. Prueft die wiederhergestellte Vaultwarden-DB mit PRAGMA integrity_check
 #     und dass Vault-, Paperless- und Nextcloud-Daten enthalten sind.
+#     Prueft, dass der Overleaf-Mongo-Dump ein lesbares gzip ist und die
+#     Overleaf-History-Dateien dabei sind.
 #     Prueft die k3s-Datenbank (integrity_check, Secrets verschluesselt) und
 #     dass Schluessel, CA und Token dabei sind (context-hub#103).
 #  3. Loescht den Job wieder.
@@ -85,6 +87,8 @@ spec:
               [ -d "\$S/productivity_paperless-paperless-ngx-media" ] || fail "paperless media missing"
               [ -d "\$S/productivity_nextcloud-nextcloud" ] || fail "nextcloud missing"
               [ -f "\$S/security_vaultwarden-data-vaultwarden-0/rsa_key.pem" ] || fail "vaultwarden rsa_key missing"
+              gzip -t /restore/staging/overleaf-mongo.archive.gz || fail "overleaf mongo dump missing or corrupt"
+              ls -d "\$S"/pvc-*_overleaf_overleaf-data/data/history >/dev/null || fail "overleaf history missing"
               K=/restore/staging/k3s
               r=\$(sqlite3 "\$K/state.db" 'PRAGMA integrity_check;') || fail "k3s db not readable"
               [ "\$r" = ok ] || fail "k3s integrity_check: \$r"
@@ -96,7 +100,7 @@ spec:
               [ -f "\$K/cred/encryption-config.json" ] || fail "k3s encryption key missing"
               [ -f "\$K/tls/server-ca.key" ] || fail "k3s CA key missing"
               [ -s "\$K/token" ] || fail "k3s token missing"
-              echo "RESTORE OK: vaultwarden integrity ok, \$n user(s); vault, paperless, nextcloud present; k3s db ok, \$total secrets encrypted, key/CA/token present"
+              echo "RESTORE OK: vaultwarden integrity ok, \$n user(s); vault, paperless, nextcloud, overleaf present; k3s db ok, \$total secrets encrypted, key/CA/token present"
           volumeMounts:
             - {name: restore, mountPath: /restore}
       volumes:

@@ -1,14 +1,15 @@
 ---
 # Daily backup of the data volumes on the minipc that nothing else covers
-# (context-hub#64): Vault, Vaultwarden, Paperless and Nextcloud, plus the
-# k3s datastore (context-hub#103).
+# (context-hub#64): Vault, Vaultwarden, Paperless, Nextcloud and Overleaf,
+# plus the k3s datastore (context-hub#103).
 #
 # Why not Velero: these PVs are hostPath PVs (created by hand when the data
 # moved to the minipc on 2026-11-27), and Velero's file system backup does
 # not support hostPath volumes. Moving them to local PVs is context-hub#69.
 #
 # Not here, on purpose: Postgres (CNPG base backups), Redis (cache), Forgejo
-# (forgejo-backup CronJob), Overleaf (not needed), Vault's audit log
+# (forgejo-backup CronJob), Overleaf's Redis and its regenerable compile
+# output (compiles/, cache/, output/, tmp/), Vault's audit log
 # (audit.log and the rotated audit-archive/, context-hub#71).
 #
 #   1. sqlite3 .backup makes a consistent copy of the Vaultwarden DB while
@@ -19,6 +20,8 @@
 #      context-hub#87 the datastore is useless without the key and token.
 #      The restic password therefore opens the whole cluster; keep it
 #      offline (KeePassXC break-glass DB), not only in Vault.
+#      Overleaf's Mongo gets a mongodump over the network (a file copy of a
+#      running mongod is not consistent).
 #   2. restic backs the data directories and that copy up to the Garage
 #      bucket node-backups. Retention 7 daily / 4 weekly / 6 monthly.
 #   3. The offsite-backup CronJob (04:30) copies the bucket to the Storage Box.
@@ -113,6 +116,29 @@ spec:
                   mountPath: /k3s/db
                 - name: staging
                   mountPath: /staging
+            - name: overleaf-mongo
+              # Same major as the server (mongo:8.0 in k8s/overleaf/mongo.yaml).
+              # directConnection: talk to this member only, no replica set
+              # discovery. Ingress is allowed by the overleaf-mongo policy.
+              image: mongo:8.0
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  mongodump --quiet \
+                    --uri "mongodb://overleaf-mongo-0.overleaf-mongo.overleaf.svc.cluster.local:27017/sharelatex?directConnection=true" \
+                    --gzip --archive=/staging/overleaf-mongo.archive.gz
+                  ls -l /staging/overleaf-mongo.archive.gz
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: staging
+                  mountPath: /staging
           containers:
             - name: restic
               image: restic/restic:0.20.0
@@ -122,6 +148,10 @@ spec:
                 - |
                   set -eu
                   S=/storage
+                  # Overleaf's PV comes from local-path: its directory name
+                  # carries the PV's UID, so match it by the suffix.
+                  OL=$(ls -d "$S"/pvc-*_overleaf_overleaf-data)
+                  [ "$(echo "$OL" | wc -l)" -eq 1 ] || { echo "overleaf-data: expected one match, got: $OL"; exit 1; }
                   restic cat config >/dev/null 2>&1 || { echo "==> restic init"; restic init; }
                   echo "==> restic backup"
                   restic backup --host minipc --tag node-data \
@@ -130,11 +160,15 @@ spec:
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/db.sqlite3*" \
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/icon_cache" \
                     --exclude "$S/security_vaultwarden-data-vaultwarden-0/tmp" \
+                    --exclude "$OL/data/compiles" \
+                    --exclude "$OL/data/cache" \
+                    --exclude "$OL/data/output" \
                     "$S/security_data-vault-0" \
                     "$S/security_vaultwarden-data-vaultwarden-0" \
                     "$S/productivity_paperless-paperless-ngx-data" \
                     "$S/productivity_paperless-paperless-ngx-media" \
                     "$S/productivity_nextcloud-nextcloud" \
+                    "$OL/data" \
                     /staging
                   echo "==> restic forget/prune"
                   restic forget --host minipc --tag node-data --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
