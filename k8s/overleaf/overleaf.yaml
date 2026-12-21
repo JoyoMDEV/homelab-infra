@@ -28,6 +28,9 @@ spec:
       labels:
         app: overleaf
     spec:
+      # No Kubernetes API access: compiles run inside this container and
+      # LaTeX can read any file www-data can (context-hub#127).
+      automountServiceAccountToken: false
       initContainers:
         - name: wait-for-mongo
           image: busybox:1.38
