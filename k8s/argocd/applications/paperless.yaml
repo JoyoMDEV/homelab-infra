@@ -115,7 +115,7 @@ spec:
         # ── Tika + Gotenberg Sidecars (bjw-s: Map, nicht Liste!) ──────────
         sidecars:
           gotenberg:
-            image: gotenberg/gotenberg:8
+            image: gotenberg/gotenberg:9
             ports:
               - containerPort: 3000
                 name: gotenberg
