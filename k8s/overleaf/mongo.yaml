@@ -59,7 +59,7 @@ spec:
               echo "$NAME resolves to $POD_IP"
       containers:
         - name: mongo
-          image: mongo:8.0
+          image: mongo:8.3
           args: ["--replSet", "overleaf"]
           ports:
             - containerPort: 27017
@@ -126,7 +126,7 @@ spec:
             - until nc -z overleaf-mongo 27017; do echo waiting for mongo; sleep 2; done
       containers:
         - name: init-replicaset
-          image: mongo:8.0
+          image: mongo:8.3
           command:
             - mongosh
             - --host

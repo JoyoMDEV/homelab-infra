@@ -120,7 +120,7 @@ spec:
               # Same major as the server (mongo:8.0 in k8s/overleaf/mongo.yaml).
               # directConnection: talk to this member only, no replica set
               # discovery. Ingress is allowed by the overleaf-mongo policy.
-              image: mongo:8.0
+              image: mongo:8.3
               command:
                 - sh
                 - -c
