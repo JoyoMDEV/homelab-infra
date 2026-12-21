@@ -104,6 +104,11 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "k3s stays on 1.36 until a Cilium release lists Kubernetes 1.37 as tested (Cilium 1.20 covers 1.33-1.36, docs.cilium.io/en/v1.20/network/kubernetes/compatibility/). Raise this together with the Cilium upgrade.",
+      "matchPackageNames": ["k3s-io/k3s"],
+      "allowedVersions": "/^v1\\.36\\./"
+    },
+    {
       "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B). Only releases older than 3 days: a hijacked or yanked release is usually caught by then (context-hub#86)",
       "matchUpdateTypes": ["patch"],
       "automerge": true,
