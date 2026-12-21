@@ -55,6 +55,26 @@ CronJob `forgejo-backup` (`templates/backup-cronjob.yaml`), täglich 02:30 UTC: 
 
 Testlauf: `kubectl -n forgejo create job --from=cronjob/forgejo-backup forgejo-backup-test`
 
-Wiederherstellen (noch nicht getestet): Forgejo stoppen, Dump entpacken, Datenbank (`forgejo-db.sql` bzw. die SQLite-Datei) und `repos/` an ihre Plätze im PVC (`/var/lib/gitea`) kopieren, Forgejo starten. Vorgehen vor dem GitLab-Abbau einmal durchspielen.
+Wiederherstellen (getestet am 2026-12-21 im DR-Probelauf, context-hub#104):
 
-Einschränkung: Garage liegt auf demselben minipc wie Forgejo. Gegen Ausfall des Nodes oder der Platte hilft das nicht, ein Offsite-Ziel fehlt noch (Etappe 6 der On-Prem-Migration).
+1. `kubectl -n forgejo scale deploy forgejo forgejo-runner --replicas=0`
+2. Einen Pod mit dem PVC `forgejo-data` an `/var/lib/gitea` und dem Dump starten (ein Image mit `sqlite3`, z. B. `keinos/sqlite3`, als root). Darin:
+
+   ```bash
+   tar -xzf forgejo-dump-*.tar.gz -C /tmp/x
+   G=/var/lib/gitea
+   cp -a /tmp/x/data/. $G/
+   mkdir -p $G/git/repositories $G/config
+   cp -a /tmp/x/repos/. $G/git/repositories/
+   cp /tmp/x/app.ini $G/config/app.ini     # /etc/gitea ist subPath config des PVC
+   # die mitkopierte Live-DB (mit -wal/-shm) durch den konsistenten SQL-Dump ersetzen
+   rm -f $G/data/gitea.db*
+   sqlite3 $G/data/gitea.db < /tmp/x/forgejo-db.sql
+   chown -R 1000:1000 $G
+   ```
+
+3. Forgejo (und den Runner) wieder auf 1 skalieren, dann `forgejo admin user list` und `git fsck` in einem Repo.
+
+Die Konfiguration liegt im selben PVC wie die Daten: Ohne Restore startet Forgejo nicht nur leer, sondern ohne `app.ini`. Ablauf im Zusammenhang: context-hub-Runbook `homelab-infra/runbooks/bare-metal-restore.md`, Schritt 7.
+
+Offsite: Garage liegt auf demselben minipc wie Forgejo. Der nächtliche `offsite-backup`-CronJob kopiert den Bucket `forgejo-backups` mit allen anderen Buckets auf die Hetzner Storage Box (restic, siehe `docs/backup-strategy.md`).
