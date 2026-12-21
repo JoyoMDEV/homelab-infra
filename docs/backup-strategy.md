@@ -17,7 +17,7 @@ Live-Daten und Backups liegen damit auf demselben Rechner, aber auf getrennten D
 |---|---|---|---|
 | PostgreSQL (CNPG) | Datenbank | 🔴 Kritisch | ✅ Barman-Cloud-Plugin nach Garage, offsite per restic |
 | Kubernetes Cluster State | K8s-Ressourcen | 🟠 Hoch | ✅ Velero (täglich 02:00, 14 Tage Retention) |
-| Nextcloud, Paperless, Vault, Vaultwarden | Dateien auf dem minipc | 🔴 Kritisch | ✅ CronJob `node-data-backup` (restic nach Garage `node-backups`, täglich 03:30), offsite per restic |
+| Nextcloud, Paperless, Vault, Vaultwarden, Overleaf | Dateien auf dem minipc (Overleaf-Mongo per `mongodump`) | 🔴 Kritisch | ✅ CronJob `node-data-backup` (restic nach Garage `node-backups`, täglich 03:30), offsite per restic |
 | Forgejo (Repos, Issues, SQLite) | Git-Daten | 🟠 Hoch | ✅ Nächtlicher `forgejo dump` nach Garage (`forgejo-backups`) |
 | Kubernetes Secrets | Credentials | 🔴 Kritisch | ⚠️ Teilweise (Ansible Vault) |
 | TLS / CA | Zertifikate | 🟡 Mittel | ⚠️ Nur im Cluster-Secret |
@@ -152,7 +152,7 @@ make vault-edit
 | 02:00 | Velero Cluster-Backup | Garage (USB-HDD am minipc) | ✅ |
 | 02:30 | Forgejo-Dump | Garage (USB-HDD am minipc) | ✅ |
 | 03:00 | CNPG Base-Backup (ScheduledBackup, Plugin) | Garage (USB-HDD am minipc) | ✅ |
-| 03:30 | `node-data-backup` (Vault, Vaultwarden, Paperless, Nextcloud) | Garage (USB-HDD am minipc) | ✅ |
+| 03:30 | `node-data-backup` (Vault, Vaultwarden, Paperless, Nextcloud, Overleaf) | Garage (USB-HDD am minipc) | ✅ |
 | 04:30 | Offsite-Kopie aller Buckets | Hetzner Storage Box | ✅ |
 
 ---
@@ -160,7 +160,7 @@ make vault-edit
 ## Bekannte Lücken (Stand 2026-12-14)
 
 - **Offsite erst seit 2026-11 wieder.** Vorher gab es seit dem 2026-10-18 keine Kopie außerhalb des Hauses (der alte Restic-Job scheiterte am nicht eingetragenen SSH-Key). Der Restore aus der Storage Box ist im Runbook beschrieben und sollte regelmäßig geprobt werden.
-- **Velero sichert keine Volume-Inhalte.** Es läuft ohne node-agent, und die Daten-PVs auf dem minipc sind `hostPath`-PVs, die Velero nicht per Dateisicherung kann. Die Lücke schließt seit 2026-12-01 der CronJob `node-data-backup` (Runbook context-hub `homelab-infra/runbooks/node-data-backup.md`); Umstellung auf `local`-PVs + Velero: context-hub#69. Overleaf wird bewusst nicht gesichert.
+- **Velero sichert keine Volume-Inhalte.** Es läuft ohne node-agent, und die Daten-PVs auf dem minipc sind `hostPath`-PVs, die Velero nicht per Dateisicherung kann. Die Lücke schließt seit 2026-12-01 der CronJob `node-data-backup` (Runbook context-hub `homelab-infra/runbooks/node-data-backup.md`); Umstellung auf `local`-PVs + Velero: context-hub#69. Overleaf ist seit 2026-12-21 dabei (Mongo-Dump plus `data/` ohne Kompilate).
 - MinIO ist entfernt, die alten Backups dort sind weg. CNPG hat in Garage eine neue Backup-Linie begonnen (erstes Base-Backup am 2026-10-20).
 - Die Storage Box (`hcloud_storage_box.main`, `prevent_destroy`) ist das Ziel der Offsite-Kopie. **Nicht entfernen.** Der frühere Nextcloud-Mount darauf ist weg, die Box selbst wird jede Nacht beschrieben.
 
