@@ -43,7 +43,7 @@ spec:
         # the homelab CA (secret homelab-ca from cert-sync), via SSL_CERT_FILE.
         initContainers:
           - name: ca-bundle
-            image: vaultwarden/server:1.37.5-alpine
+            image: vaultwarden/server:1.38.0-alpine
             command:
               - sh
               - -c
