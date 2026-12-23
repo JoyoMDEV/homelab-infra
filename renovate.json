@@ -34,10 +34,6 @@
     ]
   },
 
-  "terraform": {
-    "enabled": true
-  },
-
   "ansible": {
     "enabled": true
   },
@@ -82,11 +78,6 @@
       "description": "Add helm label to ArgoCD chart PRs",
       "matchManagers": ["argocd"],
       "labels": ["dependencies", "helm"]
-    },
-    {
-      "description": "Add terraform label",
-      "matchManagers": ["terraform"],
-      "labels": ["dependencies", "terraform"]
     },
     {
       "description": "Forgejo: stay on the LTS line (15.x, supported until 2027-07-15). Non-LTS majors are short-lived (v16 was discontinued after 6 months); move to the next LTS by hand.",

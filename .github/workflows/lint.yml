@@ -29,25 +29,6 @@ jobs:
       - name: shellcheck
         run: git ls-files -z '*.sh' | xargs -0 pipx run --spec shellcheck-py==0.11.0.1 shellcheck
 
-  terraform:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: terraform
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3.1.2
-        with:
-          terraform_version: 1.15.7
-      # Local: cd terraform && terraform fmt -check -recursive &&
-      #        terraform init -backend=false && terraform validate
-      - name: terraform fmt
-        run: terraform fmt -check -recursive -diff
-      - name: terraform validate
-        run: |
-          terraform init -backend=false -input=false
-          terraform validate
-
   renovate-config:
     runs-on: ubuntu-latest
     steps:

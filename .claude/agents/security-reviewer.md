@@ -20,7 +20,7 @@ Review the current diff (`git diff`, or the diff/files the user points you at), 
 ## What this repo's conventions are (see CLAUDE.md)
 
 - Secrets flow through Vault via `ExternalSecret` → `homelab/<namespace>/<service>-secret`. A real secret value anywhere else (a `Secret` manifest, a Helm `values:` block, a `ConfigMap`, a script argument) is a bug, not a style nit.
-- `kubeconfig`, `terraform/*.tfstate*`, `certs/**` must never contain values that get committed — check `.gitignore` coverage if new paths of this shape appear.
+- `kubeconfig`, `certs/**` must never contain values that get committed — check `.gitignore` coverage if new paths of this shape appear.
 - Ingress goes through Traefik with `homelab-wildcard-tls`; watch for services accidentally exposed without TLS or with a `NodePort`/`LoadBalancer` bypassing Traefik.
 
 ## What to flag

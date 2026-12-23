@@ -162,7 +162,7 @@ make vault-edit
 - **Offsite erst seit 2026-11 wieder.** Vorher gab es seit dem 2026-10-18 keine Kopie außerhalb des Hauses (der alte Restic-Job scheiterte am nicht eingetragenen SSH-Key). Der Restore aus der Storage Box ist im Runbook beschrieben und sollte regelmäßig geprobt werden.
 - **Velero sichert keine Volume-Inhalte.** Es läuft ohne node-agent, und die Daten-PVs auf dem minipc sind `hostPath`-PVs, die Velero nicht per Dateisicherung kann. Die Lücke schließt seit 2026-12-01 der CronJob `node-data-backup` (Runbook context-hub `homelab-infra/runbooks/node-data-backup.md`); Umstellung auf `local`-PVs + Velero: context-hub#69. Overleaf ist seit 2026-12-21 dabei (Mongo-Dump plus `data/` ohne Kompilate).
 - MinIO ist entfernt, die alten Backups dort sind weg. CNPG hat in Garage eine neue Backup-Linie begonnen (erstes Base-Backup am 2026-10-20).
-- Die Storage Box (`hcloud_storage_box.main`, `prevent_destroy`) ist das Ziel der Offsite-Kopie. **Nicht entfernen.** Der frühere Nextcloud-Mount darauf ist weg, die Box selbst wird jede Nacht beschrieben.
+- Die Storage Box (`hcloud_storage_box.main` in `homelab/tofu`, Projekt `hetzner/`, `prevent_destroy`) ist das Ziel der Offsite-Kopie. **Nicht entfernen.** Der frühere Nextcloud-Mount darauf ist weg, die Box selbst wird jede Nacht beschrieben.
 
 ## Notfall-Zugänge
 

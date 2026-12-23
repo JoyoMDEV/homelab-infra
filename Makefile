@@ -1,4 +1,4 @@
-.PHONY: help lint tf-init tf-plan tf-apply tf-destroy tf-output ansible-ping ansible-run ansible-check ansible-cluster bootstrap bootstrap-certs setup-coredns status pods apps vault-edit vault-view argocd-pw cert-status cert-ca cert-sync recovery-test postgres-recovery-test velero-recovery-test velero-status
+.PHONY: help lint ansible-ping ansible-run ansible-check ansible-cluster bootstrap bootstrap-certs setup-coredns status pods apps vault-edit vault-view argocd-pw cert-status cert-ca cert-sync recovery-test postgres-recovery-test velero-recovery-test velero-status
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -8,24 +8,6 @@ help: ## Show this help
 # ========================
 lint: ## Run all linters (pre-commit)
 	pre-commit run --all-files
-
-# ========================
-# Terraform
-# ========================
-tf-init: ## Terraform init
-	cd terraform && terraform init
-
-tf-plan: ## Terraform plan
-	cd terraform && terraform plan
-
-tf-apply: ## Terraform apply
-	cd terraform && terraform apply
-
-tf-destroy: ## Terraform destroy (CAREFUL!)
-	cd terraform && terraform destroy
-
-tf-output: ## Show Terraform outputs
-	cd terraform && terraform output
 
 # ========================
 # Ansible
