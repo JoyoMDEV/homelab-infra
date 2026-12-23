@@ -236,6 +236,52 @@
     state: present
   tags: [sysctl]
 
+# The minipc's Realtek WLAN (rtw88) stalls with power saving on: seconds of
+# latency to the router, DNS timeouts, "timed out to flush queue" in the
+# kernel log (context-hub note 2026-11-30-minipc-connectivity-investigation).
+# iw takes effect at once, the module options at the next reboot.
+- name: Turn off WLAN power saving
+  when: common_wifi_powersave_off_interface | length > 0
+  tags: [network]
+  block:
+    - name: Install iw
+      ansible.builtin.apt:
+        name: iw
+        state: present
+
+    - name: Turn off deep power saving and ASPM in the rtw88 driver
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/rtw88-powersave.conf
+        content: |
+          # Managed by Ansible (role common). Active after a reboot.
+          options rtw88_core disable_lps_deep=Y
+          options rtw88_pci disable_aspm=Y
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Turn off WLAN power saving at every boot
+      ansible.builtin.copy:
+        dest: /etc/udev/rules.d/70-wifi-powersave.rules
+        content: |
+          # Managed by Ansible (role common).
+          ACTION=="add", SUBSYSTEM=="net", KERNEL=="{{ common_wifi_powersave_off_interface }}", RUN+="/usr/sbin/iw dev $name set power_save off"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Read the current WLAN power saving state
+      ansible.builtin.command: iw dev {{ common_wifi_powersave_off_interface }} get power_save
+      register: common_wifi_powersave
+      changed_when: false
+      failed_when: false
+      check_mode: false   # read-only, must also run in --check
+
+    - name: Turn off WLAN power saving now
+      ansible.builtin.command: iw dev {{ common_wifi_powersave_off_interface }} set power_save off
+      changed_when: true
+      when: "'off' not in common_wifi_powersave.stdout | default('')"
+
 - name: Mount data disks
   ansible.posix.mount:
     src: "{{ item.src }}"
