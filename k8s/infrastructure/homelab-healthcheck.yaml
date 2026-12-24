@@ -141,6 +141,23 @@ spec:
                      | .metadata.name] | join(" ")')
                   if [ -z "$full" ]; then report disk ok "no node with DiskPressure"; else report disk fail "DiskPressure: $full"; fi
 
+                  # SMART: every node writes the state of its disks into its own
+                  # annotations (Ansible role common, smart-report.timer, every
+                  # 6 h). No recent report is a failure too (context-hub#155).
+                  smart=$(kubectl get nodes -o json | jq -r --arg ign "${HC_IGNORE_NODES:-}" --argjson max "$MAX_AGE" '
+                    ($ign | split(" ")) as $i
+                    | [.items[]
+                       | .metadata.name as $n
+                       | select($i | index($n) | not)
+                       | (.metadata.annotations // {}) as $a
+                       | $a["homelab.local/smart-checked-at"] as $t
+                       | if $t == null then "\($n): no SMART report"
+                         elif now - ($t | fromdateiso8601) > $max then "\($n): last SMART report \($t)"
+                         elif $a["homelab.local/smart-status"] != "ok" then "\($n): \($a["homelab.local/smart-message"])"
+                         else empty end]
+                    | if length == 0 then "ok" else join("; ") end')
+                  if [ "$smart" = ok ]; then report smart ok "all disks healthy$ignored"; else report smart fail "${smart:-could not read the nodes}"; fi
+
                   cronjob backup node-data-backup backup-node-data
                   cronjob backup offsite-backup backup-offsite
                   cronjob forgejo forgejo-backup backup-forgejo

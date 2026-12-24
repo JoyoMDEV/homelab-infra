@@ -22,3 +22,11 @@ common_reboot_if_required: false
 # WLAN interface whose power saving is turned off (Realtek rtw88 driver).
 # Empty = leave WLAN alone.
 common_wifi_powersave_off_interface: ""
+
+# Number of physical disks the SMART report expects. Fewer = alert.
+# 0 = no SMART monitoring on this host.
+common_smart_expected_disks: 0
+
+# Bad sectors (reallocated, pending, uncorrectable) tolerated per disk. Raise
+# it for a host only when a disk has a known, stable number of them.
+common_smart_max_bad_sectors: 0
