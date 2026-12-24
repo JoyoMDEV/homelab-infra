@@ -81,6 +81,13 @@ spec:
                         --value=nextcloud.homelab.local 2>/dev/null
                     " || true
 
+                    # The document server (k8s/office) reaches Nextcloud here.
+                    su -s /bin/sh www-data -c "
+                      php /var/www/html/occ config:system:set \
+                        trusted_domains 2 \
+                        --value=nextcloud.productivity.svc.cluster.local 2>/dev/null
+                    " || true
+
                     # ── 3. Apps aktivieren ────────────────────────────────────
                     echo "==> Aktiviere Apps..."
 
@@ -106,6 +113,12 @@ spec:
                     activate_app notes
                     activate_app deck
 
+                    # Office editors: the app "eurooffice" uses k8s/office. The
+                    # onlyoffice app claims the same file types, so it is off.
+                    activate_app eurooffice
+                    su -s /bin/sh www-data -c \
+                      "php /var/www/html/occ app:disable onlyoffice 2>/dev/null" || true
+
                     echo "==> postStart abgeschlossen."
 
           extraEnv:
@@ -119,6 +132,13 @@ spec:
                 secretKeyRef:
                   name: nextcloud-secret
                   key: oidc-client-secret
+            # Optional, so Nextcloud also starts without the document server.
+            - name: OFFICE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: office-secret
+                  key: jwt-secret
+                  optional: true
 
           phpConfigs:
             www.conf: |
@@ -166,6 +186,20 @@ spec:
                 'default_phone_region' => 'DE',
                 'maintenance_window_start' => 2,
                 'loglevel' => 1,
+              );
+
+            # Fallback values: anything saved in the admin settings of
+            # "Nextcloud Office" wins over these.
+            office.config.php: |-
+              <?php
+              $CONFIG = array(
+                'eurooffice' => array(
+                  // Address for browsers, the other two stay in the cluster.
+                  'DocumentServerUrl' => 'https://office.homelab.local/',
+                  'DocumentServerInternalUrl' => 'http://office.productivity.svc.cluster.local/',
+                  'StorageUrl' => 'http://nextcloud.productivity.svc.cluster.local:8080/',
+                  'jwt_secret' => getenv('OFFICE_JWT_SECRET'),
+                ),
               );
 
             oidc.config.php: |-
