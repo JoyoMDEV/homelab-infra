@@ -51,6 +51,12 @@ spec:
                   || echo "WARNING: could not enable $app"
               done
 
+              # No thumbnails of office files: each one blocks a PHP process
+              # until the document server has fetched the file from Nextcloud,
+              # which needs another one. A folder full of documents used up
+              # all of them and Nextcloud hung (homelab/context-hub#157).
+              occ config:app:set eurooffice preview --value=false
+
               # Claims the same file types as eurooffice.
               if is_enabled onlyoffice; then occ app:disable onlyoffice; fi
 
