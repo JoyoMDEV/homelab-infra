@@ -30,96 +30,31 @@ spec:
             usernameKey: nextcloud-username
             passwordKey: nextcloud-password
 
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - |
-                    set -e
+          # Runs as www-data before every start, after an install or upgrade.
+          # A failing hook would keep Nextcloud from starting, so it always
+          # ends with success and only logs problems.
+          hooks:
+            before-starting: |
+              #!/bin/sh
+              occ() { php /var/www/html/occ "$@"; }
 
-                    # PHP-FPM braucht einen Moment zum Starten
-                    sleep 10
+              occ config:system:set trusted_domains 0 --value=nextcloud.homelab.local
+              # The document server (k8s/office) reaches Nextcloud here.
+              occ config:system:set trusted_domains 2 --value=nextcloud.productivity.svc.cluster.local
 
-                    # ── 1. Installation falls nötig ───────────────────────────
-                    STATUS=$(su -s /bin/sh www-data -c \
-                      "php /var/www/html/occ status --output=json 2>/dev/null" \
-                      | grep -o '"installed":true' || true)
+              enabled=$(occ app:list --enabled)
+              is_enabled() { echo "$enabled" | grep -q "^  - $1:"; }
 
-                    if [ -z "$STATUS" ]; then
-                      echo "==> Installiere Nextcloud..."
+              # eurooffice: office editors, uses k8s/office.
+              for app in oidc_login files_external mail calendar contacts notes deck eurooffice; do
+                is_enabled "$app" || occ app:install "$app" || occ app:enable "$app" \
+                  || echo "WARNING: could not enable $app"
+              done
 
-                      if [ -f /var/www/html/config/config.php ]; then
-                        SIZE=$(stat -c%s /var/www/html/config/config.php)
-                        if [ "$SIZE" -le 6 ]; then
-                          rm -f /var/www/html/config/config.php
-                        fi
-                      fi
+              # Claims the same file types as eurooffice.
+              if is_enabled onlyoffice; then occ app:disable onlyoffice; fi
 
-                      su -s /bin/sh www-data -c "
-                        php /var/www/html/occ maintenance:install \
-                          --database=pgsql \
-                          --database-host=${POSTGRES_HOST} \
-                          --database-name=${POSTGRES_DB} \
-                          --database-user=${POSTGRES_USER} \
-                          --database-pass=${POSTGRES_PASSWORD} \
-                          --admin-user=${NEXTCLOUD_ADMIN_USER} \
-                          --admin-pass=${NEXTCLOUD_ADMIN_PASSWORD} \
-                          --data-dir=/var/www/html/data \
-                          2>&1
-                      "
-                      echo "==> Installation abgeschlossen."
-                    else
-                      echo "==> Nextcloud bereits installiert, überspringe Installation."
-                    fi
-
-                    # ── 2. trusted_domain sicherstellen ──────────────────────
-                    su -s /bin/sh www-data -c "
-                      php /var/www/html/occ config:system:set \
-                        trusted_domains 0 \
-                        --value=nextcloud.homelab.local 2>/dev/null
-                    " || true
-
-                    # The document server (k8s/office) reaches Nextcloud here.
-                    su -s /bin/sh www-data -c "
-                      php /var/www/html/occ config:system:set \
-                        trusted_domains 2 \
-                        --value=nextcloud.productivity.svc.cluster.local 2>/dev/null
-                    " || true
-
-                    # ── 3. Apps aktivieren ────────────────────────────────────
-                    echo "==> Aktiviere Apps..."
-
-                    activate_app() {
-                      APP=$1
-                      if ! su -s /bin/sh www-data -c \
-                          "php /var/www/html/occ app:list --enabled 2>/dev/null" \
-                          | grep -q "^  - ${APP}:"; then
-                        su -s /bin/sh www-data -c \
-                          "php /var/www/html/occ app:install ${APP} 2>/dev/null || \
-                           php /var/www/html/occ app:enable ${APP} 2>/dev/null" || true
-                        echo "    ${APP} aktiviert."
-                      else
-                        echo "    ${APP} bereits aktiv."
-                      fi
-                    }
-
-                    activate_app oidc_login
-                    activate_app files_external
-                    activate_app mail
-                    activate_app calendar
-                    activate_app contacts
-                    activate_app notes
-                    activate_app deck
-
-                    # Office editors: the app "eurooffice" uses k8s/office. The
-                    # onlyoffice app claims the same file types, so it is off.
-                    activate_app eurooffice
-                    su -s /bin/sh www-data -c \
-                      "php /var/www/html/occ app:disable onlyoffice 2>/dev/null" || true
-
-                    echo "==> postStart abgeschlossen."
+              exit 0
 
           extraEnv:
             - name: REDIS_HOST_PASSWORD
