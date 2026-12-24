@@ -25,6 +25,10 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 
 **Never edit directly**: `kubeconfig`, `certs/**` — these are gitignored, high-blast-radius files (cluster credentials, internal CA cert). A project hook in `.claude/settings.json` blocks edits to these paths.
 
+## Version bumps
+
+Some versions are held with `allowedVersions` in `renovate.json`, because the app that uses them does not support newer ones yet. Renovate never lifts these limits itself. **Whenever you review or merge version bumps, also go through every `allowedVersions` rule**: its `description` says when the limit can be raised. Check that against the current upstream docs, then raise the limit or say why it stays. The list with sources is in context-hub `homelab-infra/runbooks/renovate.md` ("Zurückgehaltene Versionen"), it also covers the Forgejo repos.
+
 ## Linting
 
 `pre-commit` runs `yamllint`, `shellcheck`, and `gitleaks` on commit — see `.pre-commit-config.yaml`. CI (`.github/workflows/lint.yml`) runs on every PR: yamllint, shellcheck, the Renovate config test (`scripts/tests/test-renovate-config.sh`), ansible-lint (config `ansible/.ansible-lint`) and kubeconform on `k8s/` plus the rendered Forgejo chart. Each job's comment has the local command. A project hook auto-runs `yamllint` on file edits when those tools are available locally.

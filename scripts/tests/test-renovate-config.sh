@@ -53,6 +53,7 @@ EXPECTED=(
   "regex|hashicorp/vault|k8s/argocd/applications/vault.yaml"
   "regex|velero/velero-plugin-for-aws|k8s/argocd/applications/velero.yaml"
   "regex|gotenberg/gotenberg|k8s/argocd/applications/paperless.yaml"
+  "regex|ghcr.io/paperless-ngx/paperless-ngx|k8s/argocd/applications/paperless.yaml"
   "kubernetes|restic/restic|k8s/infrastructure/node-data-backup.yaml"
   "kubernetes|rclone/rclone|k8s/infrastructure/offsite-backup.yaml"
   "kubernetes|keinos/sqlite3|k8s/infrastructure/node-data-backup.yaml"

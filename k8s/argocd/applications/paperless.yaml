@@ -13,10 +13,11 @@ spec:
     targetRevision: 0.24.1
     helm:
       values: |
+        # Pinned. Renovate updates it; read the release notes for migrations
+        # before merging. Keep repository and tag on adjacent lines, otherwise
+        # Renovate does not find the image.
         image:
           repository: ghcr.io/paperless-ngx/paperless-ngx
-          # Pinned (was latest, same image on 2026-12-16). Renovate updates
-          # it; read the release notes for migrations before merging.
           tag: 3.5.1
           pullPolicy: IfNotPresent
 
