@@ -13,7 +13,7 @@ spec:
   source:
     repoURL: https://docs.renovatebot.com/helm-charts
     chart: renovate
-    targetRevision: "46.456.1"
+    targetRevision: "47.45.0"
     helm:
       values: |
         cronjob:
