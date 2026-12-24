@@ -1,10 +1,6 @@
-# Terraform
-terraform/.terraform/
-terraform/*.tfstate*
-terraform/*.tfvars
-terraform/.terraform.lock.hcl
-
-# Terraform (any nested working dirs)
+# Terraform/OpenTofu (now in homelab/tofu; never commit state or variables)
+*.tfstate*
+*.tfvars
 **/.terraform/
 **/.terraform.lock.hcl
 

@@ -1,6 +1,6 @@
 # Homelab Infrastructure
 
-Kubernetes cluster on two home nodes (mini PC + Raspberry Pi), managed with Ansible & ArgoCD. Terraform only manages the Hetzner Storage Box.
+Kubernetes cluster on two home nodes (mini PC + Raspberry Pi), managed with Ansible & ArgoCD. The Hetzner Storage Box and the DNS zone are managed with OpenTofu in `homelab/tofu` (Forgejo).
 
 ## Architecture
 
@@ -48,13 +48,6 @@ die Kube-API (CiliumNetworkPolicy). Details: `docs/forgejo-setup.md`.
 homelab-infra/
 ├── .devcontainer/              # Devcontainer (Go, Python, Terraform, Helm, k9s)
 ├── .claude/                    # Claude Code project config - see CLAUDE.md
-│
-├── terraform/                  # Hetzner Storage Box (only remaining cloud resource)
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── storage-box.tf          #   Hetzner Storage Box (BX11)
-│   ├── outputs.tf
-│   └── terraform.tfvars.example
 │
 ├── ansible/                    # Server configuration
 │   ├── ansible.cfg
@@ -122,7 +115,6 @@ homelab-infra/
 code .  # → "Reopen in Container"
 
 # 2. Nodes: two machines at home with Ubuntu 24.04 and SSH access
-#    (Terraform is only needed for the Hetzner Storage Box: make tf-init / tf-plan / tf-apply)
 
 # 3. Configure Ansible secrets
 make vault-edit
@@ -272,7 +264,6 @@ scaffolds both.
 |---------|-------------|
 | `make help` | Show all commands |
 | `make lint` | Run all linters (pre-commit) |
-| `make tf-init` / `tf-plan` / `tf-apply` / `tf-destroy` / `tf-output` | Terraform |
 | `make ansible-ping` | Test SSH to all hosts |
 | `make ansible-run` | Run full site playbook |
 | `make ansible-check` | Dry-run site playbook |

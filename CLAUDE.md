@@ -7,7 +7,7 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 
 ## Repo layout
 
-- `terraform/` — only the Hetzner Storage Box. It holds the **only offsite copy** of all backups (`offsite-backup` CronJob, nightly) — never remove it. State is local and gitignored.
+- Hetzner (Storage Box, DNS zone) is not in this repo: OpenTofu project `hetzner/` in `homelab/tofu`. The Storage Box holds the **only offsite copy** of all backups (`offsite-backup` CronJob, nightly) — never remove it.
 - `ansible/` — server configuration (`roles/`: `common`, `k3s_server`, `k3s_agent`, `tailscale`).
 - `k8s/argocd/applications/` — one ArgoCD `Application` per deployed service. `k8s/argocd/root.yaml` is the app-of-apps that watches this directory.
 - `k8s/security/external-secrets/<category>/` — one `ExternalSecret` per service, grouped by category (`auth`, `productivity`, `infrastructure`, `automation`, `backup`, `forgejo`, `security`).
@@ -23,8 +23,8 @@ k3s cluster on two home nodes (mini PC = server, Raspberry Pi = agent) managed w
 
 **Ingress**: Traefik (`ingressClassName: traefik`), host `<service>.homelab.local`, TLS via the `homelab-wildcard-tls` secret (cert-manager internal CA). DNS for `*.homelab.local` is a wildcard served by the `homelab-dns` CoreDNS (`k8s/homelab-dns/`, hostNetwork on the minipc, Tailscale split DNS); new services need no DNS change.
 
-**Never edit directly**: `kubeconfig`, `terraform/*.tfstate*`, `certs/**` — these are gitignored, high-blast-radius files (cluster credentials, Terraform state, internal CA cert). A project hook in `.claude/settings.json` blocks edits to these paths.
+**Never edit directly**: `kubeconfig`, `certs/**` — these are gitignored, high-blast-radius files (cluster credentials, internal CA cert). A project hook in `.claude/settings.json` blocks edits to these paths.
 
 ## Linting
 
-`pre-commit` runs `yamllint`, `terraform fmt`/`validate`, `shellcheck`, and `gitleaks` on commit — see `.pre-commit-config.yaml`. CI (`.github/workflows/lint.yml`) runs on every PR: yamllint, shellcheck, terraform, the Renovate config test (`scripts/tests/test-renovate-config.sh`), ansible-lint (config `ansible/.ansible-lint`) and kubeconform on `k8s/` plus the rendered Forgejo chart. Each job's comment has the local command. A project hook auto-runs `yamllint`/`terraform fmt` on file edits when those tools are available locally.
+`pre-commit` runs `yamllint`, `shellcheck`, and `gitleaks` on commit — see `.pre-commit-config.yaml`. CI (`.github/workflows/lint.yml`) runs on every PR: yamllint, shellcheck, the Renovate config test (`scripts/tests/test-renovate-config.sh`), ansible-lint (config `ansible/.ansible-lint`) and kubeconform on `k8s/` plus the rendered Forgejo chart. Each job's comment has the local command. A project hook auto-runs `yamllint` on file edits when those tools are available locally.
