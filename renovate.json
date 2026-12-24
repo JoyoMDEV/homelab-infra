@@ -100,6 +100,27 @@
       "allowedVersions": "/^v1\\.36\\./"
     },
     {
+      "description": "Overleaf's MongoDB: stay on 8.0, the version the Overleaf toolkit ships (lib/config-seed/overleaf.rc). Raise it when the toolkit does (context-hub#150). Also covers the mongodump image in node-data-backup.",
+      "matchPackageNames": ["mongo"],
+      "allowedVersions": "<8.1"
+    },
+    {
+      "description": "Overleaf's Redis: stay on 7, the toolkit ships redis:7.4. The shared Redis in k8s/infrastructure is not affected.",
+      "matchPackageNames": ["redis"],
+      "matchFileNames": ["k8s/overleaf/**"],
+      "allowedVersions": "<8"
+    },
+    {
+      "description": "alpine/k8s is used for its kubectl, which supports one minor version of difference to the cluster. The cluster is on 1.36, so 1.37 is the limit. Raise this together with k3s (context-hub#152).",
+      "matchPackageNames": ["alpine/k8s"],
+      "allowedVersions": "<1.38"
+    },
+    {
+      "description": "Gotenberg stays on 8 until Paperless-ngx ships 9 in its own compose files.",
+      "matchPackageNames": ["gotenberg/gotenberg"],
+      "allowedVersions": "<9"
+    },
+    {
       "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B). Only releases older than 3 days: a hijacked or yanked release is usually caught by then (context-hub#86)",
       "matchUpdateTypes": ["patch"],
       "automerge": true,
