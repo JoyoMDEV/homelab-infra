@@ -76,7 +76,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: redis
-          image: redis:8.10.5-alpine
+          image: redis:8.12.2-alpine
           # Not the image's entrypoint (it would chown as root): the
           # password goes into a file instead of the command line.
           command:
