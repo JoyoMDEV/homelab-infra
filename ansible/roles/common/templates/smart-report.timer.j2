@@ -1,0 +1,11 @@
+# Managed by Ansible (role common).
+[Unit]
+Description=Write the SMART state of the disks to the Kubernetes node
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* 00/6:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

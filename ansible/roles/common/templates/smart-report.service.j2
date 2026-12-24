@@ -1,0 +1,10 @@
+# Managed by Ansible (role common).
+[Unit]
+Description=Write the SMART state of the disks to the Kubernetes node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smart-report {{ common_smart_expected_disks }} {{ common_smart_max_bad_sectors }}
+TimeoutStartSec=5min

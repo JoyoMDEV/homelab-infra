@@ -296,6 +296,55 @@
     label: "{{ item.path }}"
   tags: [mounts]
 
+# SMART state of the disks as annotations on the node, alerting is done by
+# the homelab-healthcheck CronJob (homelab/context-hub#155).
+- name: Report the SMART state of the disks
+  when: common_smart_expected_disks > 0
+  tags: [smart]
+  block:
+    - name: Install smartmontools
+      ansible.builtin.apt:
+        name:
+          - smartmontools
+          - jq
+        state: present
+        install_recommends: false   # would pull in a mail server
+
+    # smartd could only send local mail, the timer below replaces it.
+    - name: Turn off smartd
+      ansible.builtin.systemd_service:
+        name: smartmontools.service
+        state: stopped
+        enabled: false
+      when: not ansible_check_mode   # unit is missing before the first run
+
+    - name: Install the SMART report script
+      ansible.builtin.copy:
+        src: smart-report.sh
+        dest: /usr/local/sbin/smart-report
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the SMART report service and timer
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - smart-report.service
+        - smart-report.timer
+
+    - name: Start the SMART report timer
+      ansible.builtin.systemd_service:
+        name: smart-report.timer
+        state: started
+        enabled: true
+        daemon_reload: true
+      when: not ansible_check_mode
+
 - name: Enable unattended-upgrades
   ansible.builtin.dpkg_selections:
     name: unattended-upgrades
