@@ -8,92 +8,116 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  source:
-    repoURL: https://codecentric.github.io/helm-charts
-    chart: keycloakx
-    targetRevision: 7.4.1
+  sources:
+    - repoURL: https://codecentric.github.io/helm-charts
+      chart: keycloakx
+      targetRevision: 7.4.1
 
-    helm:
-      values: |
-        replicas: 1
+      helm:
+        values: |
+          replicas: 1
 
-        # PSA "restricted" (context-hub#91), chart defaults plus seccomp,
-        # no privilege escalation, no capabilities.
-        podSecurityContext:
-          fsGroup: 1000
-          seccompProfile:
-            type: RuntimeDefault
-        securityContext:
-          runAsUser: 1000
-          runAsNonRoot: true
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop: ["ALL"]
+          # PSA "restricted" (context-hub#91), chart defaults plus seccomp,
+          # no privilege escalation, no capabilities.
+          podSecurityContext:
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
 
-        # ── Startup Command ───────────────────────────────────────────────────
-        # Ab Keycloak 25+: --hostname muss explizit gesetzt werden.
-        # Ohne das schlägt die Admin-Konsole mit "somethingWentWrong" fehl
-        # weil Keycloak dann keine konsistente Basis-URL ableiten kann.
-        # --proxy-headers=xforwarded: Traefik setzt X-Forwarded-* Header
-        command:
-          - "/opt/keycloak/bin/kc.sh"
-          - "start"
-          - "--hostname=https://auth.homelab.local"
-          - "--hostname-strict=false"
-          - "--http-enabled=true"
-          - "--proxy-headers=xforwarded"
+          # ── Startup Command ───────────────────────────────────────────────────
+          # Ab Keycloak 25+: --hostname muss explizit gesetzt werden.
+          # Ohne das schlägt die Admin-Konsole mit "somethingWentWrong" fehl
+          # weil Keycloak dann keine konsistente Basis-URL ableiten kann.
+          # --proxy-headers=xforwarded: Traefik setzt X-Forwarded-* Header
+          command:
+            - "/opt/keycloak/bin/kc.sh"
+            - "start"
+            - "--hostname=https://auth.homelab.local"
+            - "--hostname-strict=false"
+            - "--http-enabled=true"
+            - "--proxy-headers=xforwarded"
 
-        extraEnv: |
-          - name: KEYCLOAK_ADMIN
-            value: admin
-          - name: KEYCLOAK_ADMIN_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: keycloak-secret
-                key: admin-password
-          - name: KC_CACHE
-            value: local
-          - name: KC_DB
-            value: postgres
-          - name: KC_DB_URL_HOST
-            value: homelab-pg-rw.infrastructure.svc.cluster.local
-          - name: KC_DB_URL_PORT
-            value: "5432"
-          - name: KC_DB_URL_DATABASE
-            value: keycloak
-          - name: KC_DB_USERNAME
-            value: keycloak
-          - name: KC_DB_PASSWORD
-            valueFrom:
-              secretKeyRef:
-                name: keycloak-db-secret
-                key: password
+          extraEnv: |
+            - name: KEYCLOAK_ADMIN
+              value: admin
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secret
+                  key: admin-password
+            - name: KC_CACHE
+              value: local
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: homelab-pg-rw.infrastructure.svc.cluster.local
+            - name: KC_DB_URL_PORT
+              value: "5432"
+            - name: KC_DB_URL_DATABASE
+              value: keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-db-secret
+                  key: password
 
-        # ── Resources ─────────────────────────────────────────────────────────
-        resources:
-          requests:
-            memory: 512Mi
-            cpu: 250m
-          limits:
-            memory: 1Gi
+          # ── Login theme ───────────────────────────────────────────────────────
+          # ConfigMap from k8s/keycloak-theme. Keycloak caches themes, so raise
+          # theme-revision with every change there: it restarts the pod.
+          podAnnotations:
+            homelab.local/theme-revision: "1"
+          extraVolumes: |
+            - name: theme-homelab
+              configMap:
+                name: keycloak-theme-homelab
+                items:
+                  - {key: theme.properties, path: login/theme.properties}
+                  - {key: homelab.css, path: login/resources/css/homelab.css}
+                  - {key: logo.svg, path: login/resources/img/logo.svg}
+                  - {key: inter-latin-wght-normal.woff2, path: login/resources/fonts/inter-latin-wght-normal.woff2}
+          extraVolumeMounts: |
+            - name: theme-homelab
+              mountPath: /opt/keycloak/themes/homelab
+              readOnly: true
 
-        # ── HTTP ──────────────────────────────────────────────────────────────
-        http:
-          relativePath: /
+          # ── Resources ─────────────────────────────────────────────────────────
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 250m
+            limits:
+              memory: 1Gi
 
-        # ── Ingress ───────────────────────────────────────────────────────────
-        ingress:
-          enabled: true
-          ingressClassName: traefik
-          rules:
-            - host: auth.homelab.local
-              paths:
-                - path: /
-                  pathType: Prefix
-          tls:
-            - hosts:
-                - auth.homelab.local
-              secretName: homelab-wildcard-tls
+          # ── HTTP ──────────────────────────────────────────────────────────────
+          http:
+            relativePath: /
+
+          # ── Ingress ───────────────────────────────────────────────────────────
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            rules:
+              - host: auth.homelab.local
+                paths:
+                  - path: /
+                    pathType: Prefix
+            tls:
+              - hosts:
+                  - auth.homelab.local
+                secretName: homelab-wildcard-tls
+
+    # Login theme, mounted below through extraVolumes.
+    - repoURL: https://github.com/JoyoMDEV/homelab-infra.git
+      targetRevision: main
+      path: k8s/keycloak-theme
 
   destination:
     server: https://kubernetes.default.svc
