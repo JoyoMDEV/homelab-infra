@@ -1,0 +1,25 @@
+---
+# Euro-Office Document Server: the editors behind "Nextcloud Office"
+# (spreadsheets, documents, presentations), homelab/context-hub#157.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: office
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/JoyoMDEV/homelab-infra.git
+    targetRevision: main
+    path: k8s/office
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: productivity
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

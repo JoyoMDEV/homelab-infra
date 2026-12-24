@@ -188,6 +188,7 @@ never committed to Git - see "Secrets Management" below.
 | `vault` | security | HashiCorp Vault (also managed as an ArgoCD app for upgrades) |
 | `vaultwarden` | security | Bitwarden-compatible password manager |
 | `nextcloud` | productivity | File sync & sharing |
+| `office` | productivity | Office editors for Nextcloud (Euro-Office) |
 | `paperless` | productivity | Document management (Paperless-ngx) |
 | `overleaf` | overleaf | Collaborative LaTeX editor |
 | `renovate` | automation | Automated dependency update bot |

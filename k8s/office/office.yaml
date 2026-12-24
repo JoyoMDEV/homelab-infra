@@ -1,0 +1,157 @@
+---
+# Euro-Office Document Server, used by the Nextcloud app "eurooffice".
+# The image contains its own Postgres, Redis and RabbitMQ. They only hold
+# open editing sessions, files live in Nextcloud, so there is no volume and
+# nothing to back up.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: office
+  namespace: productivity
+  labels:
+    app: office
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: office
+  template:
+    metadata:
+      labels:
+        app: office
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        tier: heavy
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: documentserver
+          image: ghcr.io/nextcloud-releases/office-documentserver:v9.3.10
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            # Shared with Nextcloud: without it nobody can use the server.
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: office-secret
+                  key: jwt-secret
+            # Nextcloud has a cluster-internal address. What the pod can
+            # really reach is limited by the network policy.
+            - name: ALLOW_PRIVATE_IP_ADDRESS
+              value: "true"
+            # Write open documents back to Nextcloud every 5 minutes. The
+            # default is only after closing, a restart would lose the changes.
+            - name: NODE_CONFIG
+              value: '{"services":{"CoAuthoring":{"autoAssembly":{"enable":true,"interval":"5m"}}}}'
+          # The first start generates the font cache.
+          startupProbe:
+            httpGet: {path: /healthcheck, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /healthcheck, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthcheck, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: office
+  namespace: productivity
+spec:
+  selector:
+    app: office
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: office
+  namespace: productivity
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: office.homelab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: office
+                port:
+                  name: http
+  tls:
+    - secretName: homelab-wildcard-tls
+      hosts:
+        - office.homelab.local
+---
+# The server opens documents of any origin, so it may only talk to DNS and
+# Nextcloud. Pictures inserted by web address do not work because of this,
+# uploading them does.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: office
+  namespace: productivity
+spec:
+  endpointSelector:
+    matchLabels:
+      app: office
+  ingress:
+    # Browsers through Traefik (hostNetwork) and the kubelet probes.
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: nextcloud
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Pod port of the service nextcloud:8080.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: nextcloud
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
