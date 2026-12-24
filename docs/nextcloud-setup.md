@@ -189,18 +189,17 @@ ArgoCD synct automatisch. Den Fortschritt beobachten:
 # Pod Status
 kubectl get pods -n productivity -w
 
-# postStart Hook Logs (Installation + App-Aktivierung)
+# Logs (Installation + Startschritte)
 kubectl logs -n productivity \
   $(kubectl get pod -n productivity -l app.kubernetes.io/name=nextcloud \
     -o jsonpath='{.items[0].metadata.name}') \
   -c nextcloud --follow
 ```
 
-> Der postStart Hook übernimmt automatisch:
-> - homelab-CA ins Alpine PHP-Bundle eintragen (`/etc/ssl/cert.pem`)
-> - Nextcloud installieren falls noch nicht installiert
-> - `trusted_domains` setzen
-> - `oidc_login` und `files_external` Apps aktivieren
+> Beim Start passiert automatisch:
+> - Das Image installiert Nextcloud, falls noch nicht geschehen
+> - Der Hook `nextcloud.hooks.before-starting` setzt `trusted_domains` und
+>   aktiviert die Apps (`oidc_login`, `files_external`, `eurooffice` usw.)
 
 > Der erste Start dauert **3–5 Minuten** wegen DB-Initialisierung.
 
@@ -281,23 +280,20 @@ kubectl exec -n productivity ${POD} -- \
 
 ### OIDC-Login: "SSL certificate problem"
 
-Der postStart Hook hängt die homelab-CA an `/etc/ssl/cert.pem` an – das ist das
-Alpine PHP-Bundle. `update-ca-certificates` greift **nicht** für PHP auf Alpine
-(PHP liest `/etc/ssl/cert.pem`, nicht `/etc/ssl/certs/`).
+PHP nimmt das CA-Bundle `/etc/ssl/certs/combined-ca.crt` (öffentliche CAs plus
+homelab-CA). Es kommt aus der ConfigMap `nextcloud-combined-ca`, eingestellt über
+`openssl.cafile` in der ConfigMap `nextcloud-php-ca`.
 
 ```bash
 POD=$(kubectl get pod -n productivity -l app.kubernetes.io/name=nextcloud \
   -o jsonpath='{.items[0].metadata.name}')
 
-# Ist die CA im PHP-Bundle?
+# Nutzt PHP das richtige Bundle, und ist es gefüllt?
 kubectl exec -n productivity ${POD} -c nextcloud -- \
-  grep -c "BEGIN CERTIFICATE" /etc/ssl/cert.pem
+  sh -c 'php -r "echo ini_get(\"openssl.cafile\"), PHP_EOL;"; grep -c "BEGIN CERTIFICATE" /etc/ssl/certs/combined-ca.crt'
 
-# Manuell anhängen (temporär bis zum nächsten Neustart)
-kubectl exec -n productivity ${POD} -c nextcloud -- \
-  sh -c "cat /etc/ssl/certs/homelab-ca.pem >> /etc/ssl/cert.pem && echo OK"
-
-# Dauerhafter Fix: homelab-ca Secret vorhanden?
+# ConfigMap und homelab-ca Secret vorhanden?
+kubectl get configmap nextcloud-combined-ca -n productivity
 kubectl get secret homelab-ca -n productivity
 # Falls nicht: make cert-sync
 ```
@@ -335,8 +331,7 @@ Bekanntes Session-Timing-Problem beim allerersten Login. Einfach nochmal auf
 ### Nextcloud-Installation schlägt fehl (config.php leer)
 
 Das Chart legt bei jedem Pod-Start eine leere `config.php` als Placeholder an.
-Der postStart Hook erkennt das und entfernt sie vor der Installation automatisch.
-Falls es trotzdem hängt:
+Hängt die Installation deshalb:
 
 ```bash
 POD=$(kubectl get pod -n productivity -l app.kubernetes.io/name=nextcloud \

@@ -10,7 +10,7 @@ Erstkonfiguration nach einem Neusetup sowie die Geräte-Anbindung.
 
 ## Inhaltsverzeichnis
 
-1. [Apps aktivieren (postStart Hook)](#1-apps-aktivieren)
+1. [Apps aktivieren](#1-apps-aktivieren)
 2. [Mail – Hetzner Webhosting einrichten](#2-mail)
 3. [Kalender – Einrichtung & CalDAV](#3-kalender)
 4. [Kontakte – Einrichtung & CardDAV](#4-kontakte)
@@ -22,16 +22,12 @@ Erstkonfiguration nach einem Neusetup sowie die Geräte-Anbindung.
 
 ## 1. Apps aktivieren
 
-Die Apps werden automatisch beim ersten Pod-Start aktiviert.
-Der postStart Hook in `nextcloud.yaml` enthält:
+Die Apps werden bei jedem Pod-Start geprüft und bei Bedarf aktiviert. Die Liste
+steht in `k8s/argocd/applications/nextcloud.yaml` unter
+`nextcloud.hooks.before-starting`. Eine weitere App dort in die Schleife eintragen.
 
-```bash
-php /var/www/html/occ app:install mail
-php /var/www/html/occ app:install calendar
-php /var/www/html/occ app:install contacts
-php /var/www/html/occ app:install notes
-php /var/www/html/occ app:install deck
-```
+Office-Dateien (Excel, Word, PowerPoint) bearbeitet die App `eurooffice` mit dem
+Server aus `k8s/office`, siehe context-hub-Runbook `nextcloud-office`.
 
 Manuell prüfen:
 
