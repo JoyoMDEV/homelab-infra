@@ -121,6 +121,11 @@
       "allowedVersions": "<9"
     },
     {
+      "description": "Vaultwarden: the server version comes from the chart, the image in the values is only the CA bundle init container. Update both together, otherwise the PR looks like a server update and is none.",
+      "matchPackageNames": ["vaultwarden", "vaultwarden/server"],
+      "groupName": "vaultwarden"
+    },
+    {
       "description": "Automerge patch updates once the lint CI is green (context-hub#54, decision B). Only releases older than 3 days: a hijacked or yanked release is usually caught by then (context-hub#86)",
       "matchUpdateTypes": ["patch"],
       "automerge": true,
