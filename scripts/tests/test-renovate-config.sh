@@ -4,17 +4,17 @@
 # no token, no lookups, no PRs.
 #
 # Run: scripts/tests/test-renovate-config.sh   (exit 0 = all found)
-# Needs: Node >= 24.11 with npx on PATH (Renovate 44 requires it; with nvm:
+# Needs: Node >= 24.23 (or 26.14) with npx on PATH (Renovate 45 requires it; with nvm:
 # `nvm exec 24 scripts/tests/test-renovate-config.sh`). RENOVATE_VERSION
 # should match the in-cluster Renovate (appVersion of the chart in
 # k8s/argocd/applications/renovate.yaml).
 
 set -uo pipefail
 
-RENOVATE_VERSION="${RENOVATE_VERSION:-44.264.1}"
+RENOVATE_VERSION="${RENOVATE_VERSION:-45.50.0}"
 NPX=(npx --yes --package "renovate@${RENOVATE_VERSION}" --)
-node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>24||(a==24&&b>=11)?0:1)' || {
-  echo "FAIL: Node >= 24.11 needed, have $(node --version)"; exit 1; }
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit((a==24&&b>=23)||(a==26&&b>=14)?0:1)' || {
+  echo "FAIL: Node >= 24.23 or >= 26.14 needed, have $(node --version)"; exit 1; }
 REPO_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
