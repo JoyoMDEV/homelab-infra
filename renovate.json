@@ -121,6 +121,28 @@
       "allowedVersions": "<9"
     },
     {
+      "description": "k3s and alpine/k8s (kubectl) in one PR: their versions may differ by one minor at most. Raise both allowedVersions above together.",
+      "matchPackageNames": ["k3s-io/k3s", "alpine/k8s"],
+      "groupName": "kubernetes",
+      "prBodyNotes": [
+        "**Held versions:** `k3s-io/k3s` and `alpine/k8s` are limited in `renovate.json`. Check whether both limits can be raised: k3s follows the Cilium compatibility list, `alpine/k8s` may be one minor ahead of or behind the cluster. ArgoCD rolls out `alpine/k8s` on merge, k3s is upgraded by hand (context-hub `homelab-infra/runbooks/k3s-upgrade.md`)."
+      ]
+    },
+    {
+      "description": "Reminder on every Paperless-ngx PR: Gotenberg is held above",
+      "matchPackageNames": ["ghcr.io/paperless-ngx/paperless-ngx", "paperless-ngx"],
+      "prBodyNotes": [
+        "**Held version:** `gotenberg/gotenberg` is limited in `renovate.json`. Check whether Paperless-ngx ships a newer major now and raise the limit: [docker-compose.postgres-tika.yml](https://github.com/paperless-ngx/paperless-ngx/blob/main/docker/compose/docker-compose.postgres-tika.yml)."
+      ]
+    },
+    {
+      "description": "Reminder on every Overleaf PR: its MongoDB and Redis are held above",
+      "matchPackageNames": ["overleafcep/sharelatex"],
+      "prBodyNotes": [
+        "**Held versions:** `mongo` and Overleaf's `redis` are limited in `renovate.json`. Check whether the Overleaf toolkit ships newer versions now and raise the limits: [overleaf.rc](https://github.com/overleaf/toolkit/blob/master/lib/config-seed/overleaf.rc)."
+      ]
+    },
+    {
       "description": "Vaultwarden: the server version comes from the chart, the image in the values is only the CA bundle init container. Update both together, otherwise the PR looks like a server update and is none.",
       "matchPackageNames": ["vaultwarden", "vaultwarden/server"],
       "groupName": "vaultwarden"
