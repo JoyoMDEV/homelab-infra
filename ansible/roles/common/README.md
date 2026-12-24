@@ -14,6 +14,7 @@ Base hardening and configuration applied to every host in the inventory.
 - Enables unattended-upgrades for automatic security patches, never with an automatic reboot
 - Keeps needrestart from restarting k3s/k3s-agent after library updates
 - Removes `avahi-daemon`
+- Turns off WLAN power saving where set per host (minipc)
 - Reports a pending reboot; reboots only with `common_reboot_if_required=true` (a server reboot seals Vault)
 
 ## Variables
@@ -25,6 +26,7 @@ Base hardening and configuration applied to every host in the inventory.
 | `common_pod_cidr` | `10.42.0.0/16` | Pod network allowed to reach the host (k8s API, hostNetwork services); empty = no rule |
 | `common_ssh_lan_cidrs` | `[]` | IPv4 networks allowed to reach SSH directly (break-glass if Tailscale is down); set in `group_vars` |
 | `common_data_mounts` | `[]` | Data disks to mount (`src`, `path`, optional `fstype`), always with `nofail`. Set per host in the inventory |
+| `common_wifi_powersave_off_interface` | `""` | WLAN interface to turn power saving off for (Realtek `rtw88`). Partly active at once, the module options after a reboot |
 | `common_reboot_if_required` | `false` | Reboot when a reboot is pending. Off: a server reboot seals Vault, so reboots are done by hand |
 | `common_bootstrap_open_ports` | `false` | First run on a new host only: keep 22/6443 open to everyone until Tailscale is up |
 
@@ -48,5 +50,6 @@ The role always runs in full by default. Single parts:
 |-----|------|
 | `firewall` | UFW rules |
 | `mounts` | Data disks |
+| `network` | WLAN power saving |
 | `sysctl` | Unprivileged ports sysctl |
 | `updates` | No automatic reboots, needrestart exclusion for k3s, no avahi (with the `tailscale` role: Tailscale auto-update) |

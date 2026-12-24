@@ -18,3 +18,7 @@ common_pod_cidr: 10.42.0.0/16
 # Reboot when /var/run/reboot-required exists. Off by default: a reboot of
 # the server seals Vault (context-hub ADR-0008).
 common_reboot_if_required: false
+
+# WLAN interface whose power saving is turned off (Realtek rtw88 driver).
+# Empty = leave WLAN alone.
+common_wifi_powersave_off_interface: ""
