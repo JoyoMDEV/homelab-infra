@@ -1,0 +1,157 @@
+/* Login page of the homelab realm, colours and font of the portfolio
+   (daisyUI theme "coffee"). Loaded after the stock styles.css. */
+@font-face {
+    font-family: "Inter";
+    src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --hl-page: #E9DED0;
+    --hl-card: #FAF6F1;
+    --hl-border: #DDD1C2;
+    --hl-field-border: #94795F;
+    --hl-text: #4A3728;
+    --hl-muted: #6F5844;
+    /* Darker than the portfolio's primary, so white text on it is readable. */
+    --hl-action: #A0522D;
+    --hl-action-hover: #84421F;
+    --hl-on-action: #FAF6F1;
+    --hl-highlight: #C68642;
+    --hl-error: #A33A2A;
+
+    --keycloak-card-top-color: var(--hl-highlight);
+
+    --pf-v5-global--FontFamily--text: "Inter", system-ui, sans-serif;
+    --pf-v5-global--FontFamily--heading: "Inter", system-ui, sans-serif;
+    --pf-v5-global--Color--100: var(--hl-text);
+    --pf-v5-global--Color--200: var(--hl-muted);
+    --pf-v5-global--BackgroundColor--100: var(--hl-card);
+    --pf-v5-global--BorderColor--100: var(--hl-border);
+    --pf-v5-global--primary-color--100: var(--hl-action);
+    --pf-v5-global--primary-color--200: var(--hl-action-hover);
+    --pf-v5-global--link--Color: var(--hl-action);
+    --pf-v5-global--link--Color--hover: var(--hl-action-hover);
+    --pf-v5-global--danger-color--100: var(--hl-error);
+}
+
+.login-pf body {
+    background: var(--hl-page);
+    color: var(--hl-text);
+}
+
+/* Header: logo above the realm name */
+#kc-header-wrapper {
+    color: var(--hl-text) !important;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-transform: none;
+}
+
+#kc-header-wrapper::before {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0 auto 0.75rem;
+    background: url("../img/logo.svg") center / contain no-repeat;
+}
+
+/* Card */
+.pf-v5-c-login__container {
+    grid-template-columns: minmax(0, 28rem);
+    justify-content: center;
+}
+
+.pf-v5-c-login__main {
+    background: var(--hl-card);
+    border: 1px solid var(--hl-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px -16px rgb(74 55 40 / 0.35);
+    overflow: hidden;
+}
+
+#kc-page-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+}
+
+/* Fields */
+.pf-v5-c-form__label-text {
+    font-weight: 500;
+}
+
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--BackgroundColor: #FFFFFF;
+    --pf-v5-c-form-control--before--BorderWidth: 0;
+    --pf-v5-c-form-control--after--BorderBottomWidth: 0;
+    border: 1px solid var(--hl-field-border);
+    border-radius: 0.5rem;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::after {
+    border: 0 !important;
+}
+
+.pf-v5-c-form-control > :is(input, select):focus {
+    outline: none;
+}
+
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-button:focus-visible,
+.pf-v5-c-login a:focus-visible {
+    outline: 2px solid var(--hl-action);
+    outline-offset: 2px;
+}
+
+.pf-v5-c-form-control.pf-m-error {
+    border-color: var(--hl-error);
+}
+
+.pf-v5-c-input-group {
+    gap: 0.5rem;
+}
+
+.pf-v5-c-button.pf-m-control {
+    height: 100%;
+    background: #FFFFFF;
+    border: 1px solid var(--hl-field-border);
+    border-radius: 0.5rem;
+    color: var(--hl-muted);
+}
+
+/* Buttons */
+.pf-v5-c-button.pf-m-primary {
+    background: var(--hl-action);
+    border-radius: 0.5rem;
+    color: var(--hl-on-action);
+    font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+    background: var(--hl-action-hover);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    border-radius: 0.5rem;
+    color: var(--hl-action);
+}
+
+.pf-v5-c-button.pf-m-secondary::after {
+    border-color: var(--hl-action);
+    border-radius: 0.5rem;
+}
+
+.pf-v5-c-alert {
+    border-radius: 0.5rem;
+}
+
+@media (max-width: 575px) {
+    .pf-v5-c-login__container {
+        padding-inline: 1rem;
+    }
+}

@@ -1,0 +1,19 @@
+# Login theme of the Keycloak realm "homelab" (homelab/context-hub#156).
+# The files become one ConfigMap, k8s/argocd/applications/keycloak.yaml
+# mounts it as /opt/keycloak/themes/homelab. Font: Inter, SIL OFL 1.1.
+#
+# Keycloak caches themes: after a change here, raise the
+# "homelab.local/theme-revision" pod annotation in keycloak.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: auth
+configMapGenerator:
+  - name: keycloak-theme-homelab
+    files:
+      - homelab/theme.properties
+      - homelab/homelab.css
+      - homelab/logo.svg
+      - homelab/inter-latin-wght-normal.woff2
+generatorOptions:
+  # keycloak.yaml refers to the ConfigMap by its plain name.
+  disableNameSuffixHash: true

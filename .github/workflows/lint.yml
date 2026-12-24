@@ -98,6 +98,7 @@ jobs:
               -schema-location default
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
           find k8s -name '*.yaml' -not -path 'k8s/charts/*' -not -path 'k8s/values/*' \
-            -not -path 'k8s/coder-templates/*' -print0 | xargs -0 "${KC[@]}"
+            -not -path 'k8s/coder-templates/*' -not -name kustomization.yaml -print0 | xargs -0 "${KC[@]}"
+          kubectl kustomize k8s/keycloak-theme | "${KC[@]}"
           helm lint k8s/charts/forgejo
           helm template forgejo k8s/charts/forgejo -n forgejo | "${KC[@]}"
