@@ -79,5 +79,5 @@ backup:
   retentionDays: 14
   bucket: forgejo-backups
   s3Endpoint: http://garage.infrastructure.svc.cluster.local:3900
-  awsCliImage: amazon/aws-cli:2.44.1
+  awsCliImage: amazon/aws-cli:2.44.7
   secretName: forgejo-backup-secret
