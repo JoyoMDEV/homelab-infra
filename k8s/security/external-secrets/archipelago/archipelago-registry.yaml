@@ -1,0 +1,30 @@
+---
+# Pull secret for the private Forgejo registry (token with read:package).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: archipelago-registry
+  namespace: archipelago
+spec:
+  data:
+    - secretKey: user
+      remoteRef:
+        key: homelab/archipelago/archipelago-secret
+        property: registry-user
+    - secretKey: token
+      remoteRef:
+        key: homelab/archipelago/archipelago-secret
+        property: registry-token
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: SecretStore
+  target:
+    name: archipelago-registry
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: |
+          {{ $auth := printf "%s:%s" .user .token | b64enc -}}
+          {"auths":{"forgejo.homelab.local":{"auth":"{{ $auth }}"}}}
