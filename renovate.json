@@ -30,7 +30,7 @@
   "kubernetes": {
     "managerFilePatterns": [
       "/^k8s/[^/]+\\.ya?ml$/",
-      "/^k8s/(homelab-dns|infrastructure|office|overleaf|security)/.+\\.ya?ml$/"
+      "/^k8s/(archipelago|homelab-dns|infrastructure|office|overleaf|security)/.+\\.ya?ml$/"
     ]
   },
 
@@ -69,6 +69,11 @@
   ],
 
   "packageRules": [
+    {
+      "description": "Own image in the private Forgejo registry, Renovate has no access. Bumped by hand after a new tag in homelab/archipelago-tracker.",
+      "matchPackageNames": ["forgejo.homelab.local/homelab/archipelago-tracker"],
+      "enabled": false
+    },
     {
       "description": "Separate PR for each Helm chart update",
       "matchManagers": ["argocd", "helm-values"],

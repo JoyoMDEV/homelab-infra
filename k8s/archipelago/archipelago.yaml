@@ -1,0 +1,183 @@
+---
+# Phone page for the Archipelago multiworld (homelab/context-hub#158). Read
+# only: the game server stays on archipelago.gg. Source and image:
+# homelab/archipelago-tracker on Forgejo.
+# The data can be recreated by uploading the round again, so no backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archipelago-data
+  namespace: archipelago
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: archipelago
+  namespace: archipelago
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: archipelago
+  template:
+    metadata:
+      labels:
+        app: archipelago
+    spec:
+      automountServiceAccountToken: false
+      # The image is built for amd64 only.
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      imagePullSecrets:
+        - name: archipelago-registry
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tracker
+          image: forgejo.homelab.local/homelab/archipelago-tracker:0.1.0
+          env:
+            # Only reachable through oauth2-proxy in the same pod.
+            - name: HOST
+              value: 127.0.0.1
+            - name: UPLOAD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: archipelago-secret
+                  key: upload-token
+          volumeMounts:
+            - name: data
+              mountPath: /daten
+          securityContext:
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1536Mi
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=4)
+            periodSeconds: 60
+            timeoutSeconds: 10
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://127.0.0.1:8080
+            - --provider=oidc
+            - --oidc-issuer-url=https://auth.homelab.local/realms/homelab
+            - --provider-ca-file=/homelab-ca/homelab-ca.crt
+            - --client-id=archipelago
+            - --redirect-url=https://archipelago.homelab.local/oauth2/callback
+            - --code-challenge-method=S256
+            - --scope=openid email profile
+            # Who may log in is decided by the Keycloak login flow
+            # (group archipelago-users, ADR-0014).
+            - --email-domain=*
+            - --skip-provider-button=true
+            - --cookie-secure=true
+            - --cookie-expire=168h
+            # 401 instead of a redirect, the page then reloads itself.
+            - --api-route=^/api/
+            # `make aktivieren` on the Mac: the app checks its own bearer
+            # token. Without pass-basic-auth=false the proxy would strip the
+            # Authorization header.
+            - --skip-auth-route=POST=^/api/runde$
+            - --pass-basic-auth=false
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: archipelago-secret
+                  key: oidc-client-secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: archipelago-secret
+                  key: cookie-secret
+          ports:
+            - name: http
+              containerPort: 4180
+          volumeMounts:
+            - name: homelab-ca
+              mountPath: /homelab-ca
+              readOnly: true
+          securityContext:
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 15
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: archipelago-data
+        # Synced into namespaces labelled homelab.local/inject-ca=true.
+        - name: homelab-ca
+          secret:
+            secretName: homelab-ca
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: archipelago
+  namespace: archipelago
+spec:
+  selector:
+    app: archipelago
+  ports:
+    - port: 80
+      targetPort: http
+---
+# No secretName: Traefik serves the homelab-wildcard-tls default certificate
+# from the TLSStore in kube-system.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: archipelago
+  namespace: archipelago
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - archipelago.homelab.local
+  rules:
+    - host: archipelago.homelab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: archipelago
+                port:
+                  number: 80

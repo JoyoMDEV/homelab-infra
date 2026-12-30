@@ -28,7 +28,7 @@ set -euo pipefail
 #    ./scripts/setup-vault-eso-stores.sh --cleanup
 # =============================================================================
 
-NAMESPACES=(argocd auth automation backup forgejo infrastructure overleaf productivity security)
+NAMESPACES=(archipelago argocd auth automation backup forgejo infrastructure overleaf productivity security)
 MODE=apply
 case "${1:-}" in
   "") ;;

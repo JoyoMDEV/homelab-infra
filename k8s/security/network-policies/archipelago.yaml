@@ -1,0 +1,61 @@
+---
+# Archipelago tracker (namespace archipelago): reachable only from Traefik,
+# may reach DNS, Keycloak through Traefik and archipelago.gg, nothing else in
+# the cluster. The namespace-wide empty policy covers future pods.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: archipelago-default-deny
+  namespace: archipelago
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: archipelago
+  namespace: archipelago
+spec:
+  endpointSelector:
+    matchLabels:
+      app: archipelago
+  ingress:
+    # Traefik runs with hostNetwork, so Cilium sees the node.
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "4180"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Login: auth.homelab.local is Traefik on the nodes.
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # archipelago.gg: API on 443, rooms on changing high ports.
+    - toEntities:
+        - world
+  # "world" also covers the tailnet and the home LAN.
+  egressDeny:
+    - toCIDR:
+        - 100.64.0.0/10
+        - 192.168.0.0/16
