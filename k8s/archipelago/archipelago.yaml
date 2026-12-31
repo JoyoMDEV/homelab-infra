@@ -45,7 +45,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: tracker
-          image: forgejo.homelab.local/homelab/archipelago-tracker:0.2.0
+          image: forgejo.homelab.local/homelab/archipelago-tracker:0.3.0
           env:
             # Only reachable through oauth2-proxy in the same pod.
             - name: HOST
